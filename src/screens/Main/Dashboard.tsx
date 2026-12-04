@@ -18,22 +18,7 @@ import { Picker } from "@react-native-picker/picker";
 import { AuthContext } from "../../contexts/AuthContext";
 import { API_URL } from "../../config/config";
 import { useFocusEffect } from "@react-navigation/native";
-
-const COLORS = {
-  bg: "#F7F9FC",
-  surface: "#FFFFFF",
-  border: "#E2E8F0",
-  primary: "#1B7A4E",
-  primaryLight: "#E8F5EE",
-  textPrimary: "#1E293B",
-  textSecondary: "#64748B",
-  danger: "#DC2626",
-  dangerLight: "#FEE2E2",
-  warning: "#D97706",
-  warningLight: "#FEF3C7",
-  info: "#2563EB",
-  infoLight: "#DBEAFE",
-};
+import { COLORS } from "../../estilos/cores";
 
 type Pet = {
   id: string;
@@ -98,7 +83,7 @@ export default function Dashboard({ navigation }: Props) {
   const [editPetModalVisible, setEditPetModalVisible] = useState(false);
   const [editedNome, setEditedNome] = useState("");
   const [editedTipo, setEditedTipo] = useState("Cachorro");
-  const [editedSexo, setEditedSexo] = useState("Macho");
+  const [editedSexo, setEditedSexo] = useState("M");
   const [editedPeso, setEditedPeso] = useState("");
 
   const [editVacinaModalVisible, setEditVacinaModalVisible] = useState(false);
@@ -203,7 +188,7 @@ export default function Dashboard({ navigation }: Props) {
     setSelectedPet(pet);
     setEditedNome(pet.nome ?? "");
     setEditedTipo(pet.tipo ?? "Cachorro");
-    setEditedSexo(pet.sexo ?? "Macho");
+    setEditedSexo(pet.sexo ?? "M");
     setEditedPeso(pet.peso !== undefined && pet.peso !== null ? String(pet.peso) : "");
     setEditPetModalVisible(true);
   };
@@ -577,8 +562,8 @@ export default function Dashboard({ navigation }: Props) {
                 onValueChange={(v) => setEditedSexo(v)}
                 style={styles.picker}
               >
-                <Picker.Item label="Macho" value="Macho" />
-                <Picker.Item label="Fêmea" value="Fêmea" />
+                <Picker.Item label="Macho" value="M" />
+                <Picker.Item label="Fêmea" value="F" />
               </Picker>
             </View>
 

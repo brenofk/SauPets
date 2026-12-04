@@ -7,28 +7,19 @@ import {
   StyleSheet,
   Platform,
   Alert,
+  ScrollView,
+  KeyboardAvoidingView,
+  ActivityIndicator,
 } from "react-native";
-import { Picker } from "@react-native-picker/picker";
+import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
-import { AuthContext } from "../../contexts/AuthContext"; // ajuste o caminho conforme o seu projeto
-import { API_URL } from '../../config/config';
-
-
-
-
-
-
-
-
-
-
-
-
-
+import { AuthContext } from "../../contexts/AuthContext";
+import { API_URL } from "../../config/config";
+import { COLORS } from "../../estilos/cores";
 
 const TelaCadastroPet = () => {
   const navigation = useNavigation();
-  const { user } = useContext(AuthContext); // pega o usuário logado
+  const { user } = useContext(AuthContext);
 
   // Campos do Pet
   const [nomePet, setNomePet] = useState("");
@@ -37,9 +28,10 @@ const TelaCadastroPet = () => {
   const [peso, setPeso] = useState(""); // opcional
   const [fotoUrl, setFotoUrl] = useState(""); // opcional
 
-  // Estados de erro apenas para obrigatórios
+  // Estados de validação e carregamento
   const [erroNome, setErroNome] = useState(false);
   const [erroTipo, setErroTipo] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const mostrarAlerta = (titulo: string, mensagem: string) => {
     if (Platform.OS === "web") {
@@ -59,7 +51,7 @@ const TelaCadastroPet = () => {
     if (nomeVazio || tipoVazio) {
       mostrarAlerta(
         "Campos obrigatórios",
-        "Por favor, preencha o nome e o tipo do pet."
+        "Por favor, preencha o nome e escolha o tipo do pet."
       );
       return;
     }
@@ -69,17 +61,20 @@ const TelaCadastroPet = () => {
       return;
     }
 
-    // Monta objeto para enviar ao backend
+    const pesoFormatado = peso.trim().replace(",", ".");
+    const pesoNumero = pesoFormatado ? parseFloat(pesoFormatado) : null;
+
     const novoPet = {
-      nome: nomePet,
+      nome: nomePet.trim(),
       tipo: tipoAnimal,
       sexo: sexo || null,
-      peso: peso ? parseFloat(peso) : null,
-      foto_url: fotoUrl || null,
-      usuarioId: user.id, // associa ao usuário logado
+      peso: pesoNumero !== null && !isNaN(pesoNumero) ? pesoNumero : null,
+      foto_url: fotoUrl.trim() || null,
+      usuarioId: user.id,
     };
 
     try {
+      setLoading(true);
       const response = await fetch(`${API_URL}/pets`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -89,7 +84,6 @@ const TelaCadastroPet = () => {
       if (!response.ok) throw new Error("Erro ao cadastrar pet");
 
       mostrarAlerta("Sucesso", "Pet cadastrado com sucesso!");
-      // Resetando campos
       setNomePet("");
       setTipoAnimal("");
       setSexo("");
@@ -98,154 +92,307 @@ const TelaCadastroPet = () => {
       setErroNome(false);
       setErroTipo(false);
 
-      // Volta para a tela anterior (Dashboard)
       navigation.goBack();
     } catch (error) {
       console.error(error);
       mostrarAlerta("Erro", "Não foi possível cadastrar o pet.");
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <View style={styles.container}>
-      <View style={styles.card}>
-        <Text style={styles.label}>Digite o nome do seu pet</Text>
-        <TextInput
-          placeholder="Ex: Hunter"
-          placeholderTextColor="#777"
-          style={[styles.input, erroNome && { borderColor: "#E53935", borderWidth: 2 }]}
-          value={nomePet}
-          onChangeText={setNomePet}
-        />
-
-        <Text style={styles.label}>Escolha o tipo de animal</Text>
-        <View style={[styles.pickerContainer, erroTipo && { borderColor: "#E53935", borderWidth: 2 }]}>
-          <Picker
-            selectedValue={tipoAnimal}
-            onValueChange={(itemValue) => setTipoAnimal(itemValue)}
-            style={styles.picker}
+    <KeyboardAvoidingView
+      style={styles.screen}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
+      <ScrollView
+        contentContainerStyle={styles.scrollContainer}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Cabeçalho */}
+        <View style={styles.header}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => navigation.goBack()}
           >
-            <Picker.Item label="Selecione..." value="" />
-            <Picker.Item label="Cachorro" value="Cachorro" />
-            <Picker.Item label="Gato" value="Gato" />
-          </Picker>
+            <Ionicons name="arrow-back" size={22} color={COLORS.textPrimary} />
+          </TouchableOpacity>
+          <View>
+            <Text style={styles.headerTitle}>Novo Pet</Text>
+            <Text style={styles.headerSubtitle}>
+              Preencha os dados do seu companheiro
+            </Text>
+          </View>
         </View>
 
-        <Text style={styles.label}>Sexo (opcional)</Text>
-        <View style={styles.pickerContainer}>
-          <Picker
-            selectedValue={sexo}
-            onValueChange={(itemValue) => setSexo(itemValue)}
-            style={styles.picker}
+        {/* Formulário em Card */}
+        <View style={styles.card}>
+          {/* Nome */}
+          <Text style={styles.label}>
+            Nome do pet <Text style={styles.required}>*</Text>
+          </Text>
+          <TextInput
+            placeholder="Ex: Hunter"
+            placeholderTextColor={COLORS.textSecondary}
+            style={[styles.input, erroNome && styles.inputError]}
+            value={nomePet}
+            onChangeText={(text) => {
+              setNomePet(text);
+              if (erroNome) setErroNome(false);
+            }}
+          />
+
+          {/* Tipo de animal (Chips) */}
+          <Text style={styles.label}>
+            Tipo de animal <Text style={styles.required}>*</Text>
+          </Text>
+          <View style={styles.optionsRow}>
+            {[
+              { label: "Cachorro", value: "Cachorro", icon: "paw-outline" },
+              { label: "Gato", value: "Gato", icon: "logo-octocat" },
+            ].map((item) => {
+              const selected = tipoAnimal === item.value;
+              return (
+                <TouchableOpacity
+                  key={item.value}
+                  style={[
+                    styles.optionChip,
+                    selected && styles.optionChipSelected,
+                    erroTipo && !selected && styles.optionChipError,
+                  ]}
+                  onPress={() => {
+                    setTipoAnimal(item.value);
+                    if (erroTipo) setErroTipo(false);
+                  }}
+                >
+                  <Ionicons
+                    name={item.icon as any}
+                    size={20}
+                    color={selected ? COLORS.primary : COLORS.textSecondary}
+                  />
+                  <Text
+                    style={[
+                      styles.optionChipText,
+                      selected && styles.optionChipTextSelected,
+                    ]}
+                  >
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {/* Sexo (Chips opcionais) */}
+<Text style={styles.label}>
+  Sexo <Text style={styles.optional}>(opcional)</Text>
+</Text>
+<View style={styles.optionsRow}>
+  {[
+    { label: "Macho", value: "M", icon: "male-outline" },
+    { label: "Fêmea", value: "F", icon: "female-outline" },
+  ].map((item) => {
+              const selected = sexo === item.value;
+              return (
+                <TouchableOpacity
+                  key={item.value}
+                  style={[
+                    styles.optionChip,
+                    selected && styles.optionChipSelected,
+                  ]}
+                  onPress={() => setSexo(selected ? "" : item.value)}
+                >
+                  <Ionicons
+                    name={item.icon as any}
+                    size={20}
+                    color={selected ? COLORS.primary : COLORS.textSecondary}
+                  />
+                  <Text
+                    style={[
+                      styles.optionChipText,
+                      selected && styles.optionChipTextSelected,
+                    ]}
+                  >
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {/* Peso */}
+          <Text style={styles.label}>
+            Peso (kg) <Text style={styles.optional}>(opcional)</Text>
+          </Text>
+          <TextInput
+            placeholder="Ex: 5.2"
+            placeholderTextColor={COLORS.textSecondary}
+            style={styles.input}
+            keyboardType="decimal-pad"
+            value={peso}
+            onChangeText={setPeso}
+          />
+
+          {/* URL da foto */}
+          <Text style={styles.label}>
+            URL da foto <Text style={styles.optional}>(opcional)</Text>
+          </Text>
+          <TextInput
+            placeholder="Ex: https://..."
+            placeholderTextColor={COLORS.textSecondary}
+            style={styles.input}
+            autoCapitalize="none"
+            value={fotoUrl}
+            onChangeText={setFotoUrl}
+          />
+
+          {/* Botão Principal */}
+          <TouchableOpacity
+            style={[styles.primaryButton, loading && { opacity: 0.7 }]}
+            onPress={handleCadastro}
+            disabled={loading}
           >
-            <Picker.Item label="Selecione..." value="" />
-            <Picker.Item label="Macho" value="M" />
-            <Picker.Item label="Fêmea" value="F" />
-          </Picker>
+            {loading ? (
+              <ActivityIndicator color="#FFF" />
+            ) : (
+              <>
+                <Ionicons name="checkmark-circle-outline" size={20} color="#FFF" />
+                <Text style={styles.primaryButtonText}>Cadastrar Pet</Text>
+              </>
+            )}
+          </TouchableOpacity>
         </View>
-
-        <Text style={styles.label}>Peso (kg) (opcional)</Text>
-        <TextInput
-          placeholder="Ex: 5.2"
-          placeholderTextColor="#777"
-          style={styles.input}
-          keyboardType="numeric"
-          value={peso}
-          onChangeText={setPeso}
-        />
-
-        <Text style={styles.label}>URL da foto (opcional)</Text>
-        <TextInput
-          placeholder="Ex: http://..."
-          placeholderTextColor="#777"
-          style={styles.input}
-          value={fotoUrl}
-          onChangeText={setFotoUrl}
-        />
-
-        <TouchableOpacity
-          style={[styles.botao, styles.botaoPrimario]}
-          onPress={handleCadastro}
-        >
-          <Text style={styles.botaoTexto}>Cadastrar pet</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.botao, styles.botaoSecundario]}
-          onPress={() => navigation.goBack()}
-        >
-          <Text style={styles.botaoTexto}>Voltar</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 };
 
 export default TelaCadastroPet;
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
-    backgroundColor: "#DDF3E0",
+    backgroundColor: COLORS.bg,
+  },
+  scrollContainer: {
+    padding: 20,
+    paddingBottom: 40,
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    marginBottom: 20,
+  },
+  backButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
     justifyContent: "center",
     alignItems: "center",
-    padding: 20,
+  },
+  headerTitle: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: COLORS.textPrimary,
+  },
+  headerSubtitle: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    marginTop: 2,
   },
   card: {
-    backgroundColor: "#C7E7D4",
-    padding: 25,
+    backgroundColor: COLORS.surface,
     borderRadius: 16,
-    width: "90%",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.2,
-    shadowRadius: 5,
-    elevation: 5,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
   },
   label: {
-    fontSize: 16,
-    color: "#1B5E20",
-    marginBottom: 6,
+    fontSize: 14,
     fontWeight: "600",
+    color: COLORS.textPrimary,
+    marginBottom: 8,
+  },
+  required: {
+    color: COLORS.danger,
+  },
+  optional: {
+    fontWeight: "400",
+    color: COLORS.textSecondary,
+    fontSize: 12,
   },
   input: {
     width: "100%",
-    backgroundColor: "#fff",
-    padding: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "#A5D6A7",
-    fontSize: 14,
-    color: "#333",
-    marginBottom: 20,
-  },
-  pickerContainer: {
-    borderWidth: 1,
-    borderColor: "#A5D6A7",
-    borderRadius: 8,
-    marginBottom: 20,
-    backgroundColor: "#fff",
-    overflow: "hidden",
-  },
-  picker: {
-    height: Platform.OS === "ios" ? 150 : 50,
-    width: "100%",
-  },
-  botao: {
-    paddingVertical: 14,
+    backgroundColor: COLORS.bg,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     borderRadius: 10,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    fontSize: 15,
+    color: COLORS.textPrimary,
+    marginBottom: 18,
+  },
+  inputError: {
+    borderColor: COLORS.danger,
+    backgroundColor: COLORS.dangerLight,
+  },
+  optionsRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 18,
+  },
+  optionChip: {
+    flex: 1,
+    flexDirection: "row",
     alignItems: "center",
-    marginBottom: 15,
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 12,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.bg,
   },
-  botaoPrimario: {
-    backgroundColor: "#4CAF50",
+  optionChipSelected: {
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.primaryLight,
   },
-  botaoSecundario: {
-    backgroundColor: "#A5D6A7",
+  optionChipError: {
+    borderColor: COLORS.danger,
   },
-  botaoTexto: {
-    color: "#fff",
-    fontWeight: "bold",
-    fontSize: 16,
+  optionChipText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: COLORS.textSecondary,
+  },
+  optionChipTextSelected: {
+    color: COLORS.primary,
+  },
+  primaryButton: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: COLORS.primary,
+    paddingVertical: 14,
+    borderRadius: 12,
+    marginTop: 6,
+  },
+  primaryButtonText: {
+    color: "#FFF",
+    fontWeight: "600",
+    fontSize: 15,
   },
 });
