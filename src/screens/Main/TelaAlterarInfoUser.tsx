@@ -5,19 +5,61 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  Alert,
   ScrollView,
+  KeyboardAvoidingView,
+  Platform,
+  ActivityIndicator,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../../contexts/AuthContext";
 import { useNavigation } from "@react-navigation/native";
 import { RootStackParamList } from "../../routes/AppRoutes";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { API_URL } from '../../config/config';
-
-
-
+import { API_URL } from "../../config/config";
+import { COLORS } from "../../estilos/cores";
+import ModalSucesso from "../../components/ModalSucesso";
 
 type NavigationProps = NativeStackNavigationProp<RootStackParamList>;
+
+const CORES_FORCA = {
+  fraca: COLORS.danger,
+  media: COLORS.warning,
+  forte: COLORS.primary,
+};
+
+function avaliarForcaSenha(senha: string) {
+  const requisitos = [
+    { texto: "Mínimo de 12 caracteres", valido: senha.length >= 12 },
+    { texto: "1 letra maiúscula", valido: /[A-Z]/.test(senha) },
+    { texto: "1 letra minúscula", valido: /[a-z]/.test(senha) },
+    { texto: "1 número", valido: /\d/.test(senha) },
+    {
+      texto: "1 símbolo (qualquer caractere especial)",
+      valido: /[^A-Za-z0-9\s]/.test(senha),
+    },
+  ];
+
+  const cumpridos = requisitos.filter((r) => r.valido).length;
+
+  let nivel: "fraca" | "media" | "forte" = "fraca";
+  let label = "Senha fraca";
+
+  if (cumpridos === requisitos.length) {
+    nivel = "forte";
+    label = "Senha forte";
+  } else if (cumpridos >= 3) {
+    nivel = "media";
+    label = "Senha média";
+  }
+
+  return {
+    requisitos,
+    valido: cumpridos === requisitos.length,
+    cor: CORES_FORCA[nivel],
+    label,
+    progresso: (cumpridos / requisitos.length) * 100,
+  };
+}
 
 export default function TelaAlterarInfoUser() {
   const navigation = useNavigation<NavigationProps>();
@@ -29,154 +71,430 @@ export default function TelaAlterarInfoUser() {
   const [telefone, setTelefone] = useState("");
   const [cpf, setCpf] = useState("");
 
+  const [mostrarSenha, setMostrarSenha] = useState(false);
+  const [erro, setErro] = useState(false);
+  const [mensagemErro, setMensagemErro] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [modalSucessoVisible, setModalSucessoVisible] = useState(false);
+
+  const analiseSenha = avaliarForcaSenha(senha);
+
   // Carrega os dados do usuário
   useEffect(() => {
     if (!user?.id) return;
 
     fetch(`${API_URL}/usuarios/${user.id}`)
-      .then(res => res.json())
-      .then(data => {
+      .then((res) => res.json())
+      .then((data) => {
         setNome(data.nome || "");
         setEmail(data.email || "");
-        setSenha(data.senha || "");
         setTelefone(data.telefone || "");
         setCpf(data.cpf || "");
       })
-      .catch(() => Alert.alert("Erro", "Não foi possível carregar seus dados."));
+      .catch(() => {
+        setErro(true);
+        setMensagemErro("Não foi possível carregar seus dados.");
+      });
   }, [user]);
 
   // Atualiza as informações do usuário
   const handleSalvar = async () => {
-  if (!nome || !email || !senha || !telefone || !cpf) {
-    Alert.alert("Atenção", "Preencha todos os campos.");
-    return;
-  }
+    setErro(false);
+    setMensagemErro("");
 
-  try {
-    const response = await fetch(`${API_URL}/usuarios/${user?.id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ nome, email, senha, telefone, cpf }),
-    });
-
-    if (response.ok) {
-      await updateUser({
-        name: nome,
-        email,
-        telefone,
-        cpf,
-      });
-      Alert.alert("Sucesso", "Informações atualizadas!");
-      navigation.navigate("TelaConfiguracao");
-    } else {
-      Alert.alert("Erro", "Não foi possível atualizar as informações.");
+    if (!nome.trim() || !email.trim() || !telefone.trim() || !cpf.trim()) {
+      setErro(true);
+      setMensagemErro("Nome, e-mail, telefone e CPF são obrigatórios.");
+      return;
     }
-  } catch (error) {
-    console.error(error);
-    Alert.alert("Erro", "Erro de conexão com o servidor.");
-  }
-};
 
+    if (senha.length > 0 && !analiseSenha.valido) {
+      setErro(true);
+      setMensagemErro(
+        "A nova senha deve ter no mínimo 12 caracteres, incluindo maiúscula, minúscula, número e símbolo."
+      );
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const payload: Record<string, string> = {
+        nome: nome.trim(),
+        email: email.trim(),
+        telefone: telefone.trim(),
+        cpf: cpf.trim(),
+      };
+
+      if (senha.length > 0) {
+        payload.senha = senha;
+      }
+
+      const response = await fetch(`${API_URL}/usuarios/${user?.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (response.ok) {
+        await updateUser({
+          name: nome.trim(),
+          email: email.trim(),
+          telefone: telefone.trim(),
+          cpf: cpf.trim(),
+        });
+        setModalSucessoVisible(true);
+      } else {
+        const errorData = await response.json().catch(() => ({}));
+        setErro(true);
+        setMensagemErro(
+          errorData.error || "Não foi possível atualizar as informações."
+        );
+      }
+    } catch (error) {
+      console.error(error);
+      setErro(true);
+      setMensagemErro("Erro de conexão com o servidor.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.titulo}>Alterar Informações</Text>
-
-      <TextInput
-        style={styles.input}
-        placeholder="Nome"
-        value={nome}
-        onChangeText={setNome}
-        placeholderTextColor="#aaa"
-      />
-
-      <TextInput
-        style={styles.input}
-        placeholder="E-mail"
-        value={email}
-        onChangeText={setEmail}
-        placeholderTextColor="#aaa"
-        keyboardType="email-address"
-      />
-
-      <TextInput
-        style={styles.input}
-        placeholder="Senha"
-        value={senha}
-        onChangeText={setSenha}
-        placeholderTextColor="#aaa"
-        secureTextEntry
-      />
-
-      <TextInput
-        style={styles.input}
-        placeholder="Telefone"
-        value={telefone}
-        onChangeText={setTelefone}
-        placeholderTextColor="#aaa"
-        keyboardType="phone-pad"
-      />
-
-      <TextInput
-        style={styles.input}
-        placeholder="CPF"
-        value={cpf}
-        onChangeText={setCpf}
-        placeholderTextColor="#aaa"
-        keyboardType="number-pad"
-      />
-
-      <TouchableOpacity style={styles.botaoSalvar} onPress={handleSalvar}>
-        <Text style={styles.textoBotao}>Salvar alterações</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={styles.botaoVoltar}
-        onPress={() => navigation.navigate("TelaConfiguracao")}
+    <KeyboardAvoidingView
+      style={styles.screen}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
+      <ScrollView
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.textoVoltar}>Voltar</Text>
-      </TouchableOpacity>
-    </ScrollView>
+        <View style={styles.header}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => navigation.navigate("TelaConfiguracao")}
+          >
+            <Ionicons name="arrow-back" size={22} color={COLORS.textPrimary} />
+          </TouchableOpacity>
+          <View>
+            <Text style={styles.titulo}>Alterar Informações</Text>
+            <Text style={styles.subtitulo}>
+              Atualize seus dados cadastrais ou sua senha
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.label}>Nome completo</Text>
+          <TextInput
+            style={[styles.input, erro && !nome.trim() && styles.inputError]}
+            placeholder="Seu nome completo"
+            placeholderTextColor={COLORS.textSecondary}
+            value={nome}
+            onChangeText={(text) => {
+              setNome(text);
+              if (erro) setErro(false);
+            }}
+          />
+
+          <Text style={styles.label}>E-mail</Text>
+          <TextInput
+            style={[styles.input, erro && !email.trim() && styles.inputError]}
+            placeholder="seu@email.com"
+            placeholderTextColor={COLORS.textSecondary}
+            value={email}
+            onChangeText={(text) => {
+              setEmail(text);
+              if (erro) setErro(false);
+            }}
+            keyboardType="email-address"
+            autoCapitalize="none"
+          />
+
+          <Text style={styles.label}>
+            Nova senha <Text style={styles.optional}>(opcional)</Text>
+          </Text>
+          <View style={styles.passwordContainer}>
+            <TextInput
+              style={[
+                styles.input,
+                styles.passwordInput,
+                erro && senha.length > 0 && !analiseSenha.valido && styles.inputError,
+              ]}
+              placeholder="Deixe em branco para manter a senha atual"
+              placeholderTextColor={COLORS.textSecondary}
+              secureTextEntry={!mostrarSenha}
+              value={senha}
+              onChangeText={(text) => {
+                setSenha(text);
+                if (erro) setErro(false);
+              }}
+              autoCapitalize="none"
+            />
+            <TouchableOpacity
+              style={styles.eyeButton}
+              onPress={() => setMostrarSenha(!mostrarSenha)}
+            >
+              <Ionicons
+                name={mostrarSenha ? "eye-off" : "eye"}
+                size={20}
+                color={COLORS.textSecondary}
+              />
+            </TouchableOpacity>
+          </View>
+
+          {senha.length > 0 && (
+            <View style={styles.feedbackContainer}>
+              <View style={styles.barBackground}>
+                <View
+                  style={[
+                    styles.barFill,
+                    {
+                      width: `${analiseSenha.progresso}%`,
+                      backgroundColor: analiseSenha.cor,
+                    },
+                  ]}
+                />
+              </View>
+              <Text style={[styles.strengthLabel, { color: analiseSenha.cor }]}>
+                {analiseSenha.label}
+              </Text>
+              {analiseSenha.requisitos.map((req, index) => (
+                <Text
+                  key={index}
+                  style={[
+                    styles.checklistItem,
+                    {
+                      color: req.valido ? COLORS.primary : COLORS.textSecondary,
+                    },
+                  ]}
+                >
+                  {req.valido ? "✓" : "•"} {req.texto}
+                </Text>
+              ))}
+            </View>
+          )}
+
+          <Text style={styles.label}>Telefone</Text>
+          <TextInput
+            style={[styles.input, erro && !telefone.trim() && styles.inputError]}
+            placeholder="(00) 00000-0000"
+            placeholderTextColor={COLORS.textSecondary}
+            value={telefone}
+            onChangeText={(text) => {
+              setTelefone(text);
+              if (erro) setErro(false);
+            }}
+            keyboardType="phone-pad"
+          />
+
+          <Text style={styles.label}>CPF</Text>
+          <TextInput
+            style={[styles.input, erro && !cpf.trim() && styles.inputError]}
+            placeholder="000.000.000-00"
+            placeholderTextColor={COLORS.textSecondary}
+            value={cpf}
+            onChangeText={(text) => {
+              setCpf(text);
+              if (erro) setErro(false);
+            }}
+            keyboardType="number-pad"
+          />
+
+          {mensagemErro ? (
+            <View style={styles.erroBox}>
+              <Text style={styles.erro}>{mensagemErro}</Text>
+            </View>
+          ) : null}
+
+          <TouchableOpacity
+            style={[styles.botaoSalvar, loading && { opacity: 0.7 }]}
+            onPress={handleSalvar}
+            disabled={loading}
+          >
+            {loading ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={styles.textoBotao}>Salvar alterações</Text>
+            )}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.botaoVoltar}
+            onPress={() => navigation.navigate("TelaConfiguracao")}
+            disabled={loading}
+          >
+            <Text style={styles.textoVoltar}>Voltar</Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+
+      <ModalSucesso
+        visible={modalSucessoVisible}
+        titulo="Dados atualizados!"
+        mensagem="Suas informações foram salvas com sucesso."
+        textoBotao="Concluir"
+        onClose={() => {
+          setModalSucessoVisible(false);
+          navigation.navigate("TelaConfiguracao");
+        }}
+      />
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+  },
   container: {
     flexGrow: 1,
-    backgroundColor: "#F7F9FB",
-    alignItems: "center",
-    justifyContent: "center",
     padding: 20,
+    paddingBottom: 40,
   },
-  titulo: { fontSize: 24, fontWeight: "bold", color: "#333", marginBottom: 20 },
-  input: {
-    width: "90%",
-    height: 50,
-    backgroundColor: "#fff",
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    marginBottom: 20,
+  },
+  backButton: {
+    width: 42,
+    height: 42,
     borderRadius: 12,
-    paddingHorizontal: 15,
-    marginBottom: 15,
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: "#ddd",
-    fontSize: 16,
-    color: "#333",
+    borderColor: COLORS.border,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  titulo: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: COLORS.textPrimary,
+  },
+  subtitulo: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
+  card: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 16,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  label: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: COLORS.textPrimary,
+    marginBottom: 6,
+  },
+  optional: {
+    fontWeight: "400",
+    color: COLORS.textSecondary,
+    fontSize: 12,
+  },
+  input: {
+    width: "100%",
+    height: 48,
+    backgroundColor: COLORS.bg,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    fontSize: 15,
+    color: COLORS.textPrimary,
+  },
+  inputError: {
+    borderColor: COLORS.danger,
+    backgroundColor: COLORS.dangerLight,
+  },
+  passwordContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    position: "relative",
+  },
+  passwordInput: {
+    flex: 1,
+    paddingRight: 44,
+  },
+  eyeButton: {
+    position: "absolute",
+    right: 12,
+    top: 14,
+  },
+  feedbackContainer: {
+    marginTop: -6,
+    marginBottom: 14,
+    paddingHorizontal: 4,
+  },
+  barBackground: {
+    height: 6,
+    backgroundColor: COLORS.border,
+    borderRadius: 3,
+    overflow: "hidden",
+    marginBottom: 6,
+  },
+  barFill: {
+    height: "100%",
+    borderRadius: 3,
+  },
+  strengthLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    marginBottom: 4,
+  },
+  checklistItem: {
+    fontSize: 12,
+    marginBottom: 2,
+  },
+  erroBox: {
+    backgroundColor: COLORS.dangerLight,
+    borderRadius: 10,
+    padding: 10,
+    marginBottom: 12,
+  },
+  erro: {
+    color: COLORS.danger,
+    fontSize: 13,
+    fontWeight: "500",
+    textAlign: "center",
   },
   botaoSalvar: {
-    width: "90%",
-    backgroundColor: "#4CAF50",
+    width: "100%",
+    backgroundColor: COLORS.primary,
     borderRadius: 12,
-    paddingVertical: 15,
+    paddingVertical: 14,
     alignItems: "center",
+    marginTop: 4,
     marginBottom: 10,
   },
-  textoBotao: { color: "#fff", fontSize: 16, fontWeight: "bold" },
+  textoBotao: {
+    color: "#fff",
+    fontSize: 15,
+    fontWeight: "600",
+  },
   botaoVoltar: {
-    width: "90%",
-    borderWidth: 1,
-    borderColor: "#4CAF50",
+    width: "100%",
+    backgroundColor: COLORS.surface,
+    borderWidth: 1.5,
+    borderColor: COLORS.primary,
     borderRadius: 12,
-    paddingVertical: 15,
+    paddingVertical: 13,
     alignItems: "center",
   },
-  textoVoltar: { color: "#4CAF50", fontSize: 16, fontWeight: "bold" },
+  textoVoltar: {
+    color: COLORS.primary,
+    fontSize: 15,
+    fontWeight: "600",
+  },
 });

@@ -1,4 +1,4 @@
-import React, { useContext } from "react";
+import React, { useContext, useState } from "react";
 import {
   View,
   Text,
@@ -7,19 +7,30 @@ import {
   ScrollView,
   Platform,
   Alert,
+  ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../../routes/AppRoutes";
 import { AuthContext } from "../../contexts/AuthContext";
-import { API_URL } from '../../config/config';
+import { API_URL } from "../../config/config";
+import { COLORS } from "../../estilos/cores";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 export default function TelaConfiguracao() {
   const navigation = useNavigation<NavigationProp>();
   const { user, signOut } = useContext(AuthContext);
+  const [excluindo, setExcluindo] = useState(false);
+
+  const mostrarAlerta = (titulo: string, mensagem: string) => {
+    if (Platform.OS === "web") {
+      window.alert(`${titulo}\n\n${mensagem}`);
+    } else {
+      Alert.alert(titulo, mensagem);
+    }
+  };
 
   const handleAlterarDados = () => {
     navigation.navigate("TelaAlterarInfoUser");
@@ -28,11 +39,13 @@ export default function TelaConfiguracao() {
   const handleExcluirConta = async () => {
     const confirmed =
       Platform.OS === "web"
-        ? window.confirm("Tem certeza que deseja excluir sua conta?")
+        ? window.confirm(
+            "Tem certeza que deseja excluir sua conta? Esta ação não poderá ser desfeita."
+          )
         : await new Promise<boolean>((resolve) => {
             Alert.alert(
               "Excluir conta",
-              "Tem certeza que deseja excluir sua conta?",
+              "Tem certeza que deseja excluir sua conta? Esta ação não poderá ser desfeita.",
               [
                 { text: "Cancelar", style: "cancel", onPress: () => resolve(false) },
                 { text: "Excluir", style: "destructive", onPress: () => resolve(true) },
@@ -44,62 +57,110 @@ export default function TelaConfiguracao() {
 
     try {
       if (!user?.id) return;
+      setExcluindo(true);
 
-      // Aqui usamos a URL do config para web e mobile
       const response = await fetch(`${API_URL}/usuarios/${user.id}`, {
         method: "DELETE",
       });
 
       if (response.ok) {
         await signOut();
-        if (Platform.OS === "web") {
-          alert("Conta excluída com sucesso!");
-        }
+        mostrarAlerta("Conta excluída", "Sua conta foi excluída com sucesso.");
         return;
       } else {
         const data = await response.json();
         const msg = data.error || "Não foi possível excluir a conta.";
-        Platform.OS === "web" ? alert(msg) : console.log(msg);
+        mostrarAlerta("Erro", msg);
       }
     } catch (error) {
       console.error(error);
-      Platform.OS === "web" ? alert("Erro ao excluir a conta.") : console.log("Erro ao excluir a conta.");
+      mostrarAlerta("Erro", "Erro ao excluir a conta.");
+    } finally {
+      setExcluindo(false);
     }
   };
 
   return (
-    <View style={styles.background}>
-      <ScrollView contentContainerStyle={styles.container}>
+    <View style={styles.screen}>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Cabeçalho */}
         <View style={styles.headerContainer}>
-          <Text style={styles.headerText}>Configurações</Text>
           <TouchableOpacity
+            style={styles.backIconButton}
             onPress={() => navigation.navigate("Dashboard")}
-            style={styles.homeButton}
           >
-            <Ionicons name="home-outline" size={26} color="#1B5E20" />
+            <Ionicons name="arrow-back" size={22} color={COLORS.textPrimary} />
           </TouchableOpacity>
+          <View style={styles.headerTextGroup}>
+            <Text style={styles.headerText}>Configurações</Text>
+            <Text style={styles.headerSubtitle}>
+              Gerencie os dados da sua conta
+            </Text>
+          </View>
         </View>
 
+        {/* Card Conta */}
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Conta</Text>
+          <View style={styles.accountSummary}>
+            <View style={styles.avatar}>
+              <Ionicons name="person" size={20} color={COLORS.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.accountName} numberOfLines={1}>
+                {user?.name || "Usuário"}
+              </Text>
+              {user?.email ? (
+                <Text style={styles.accountEmail} numberOfLines={1}>
+                  {user.email}
+                </Text>
+              ) : null}
+            </View>
+          </View>
 
-          <TouchableOpacity style={styles.optionButton} onPress={handleAlterarDados}>
-            <Ionicons name="create-outline" size={22} color="#1B5E20" />
+          <View style={styles.divider} />
+
+          <TouchableOpacity
+            style={styles.optionButton}
+            onPress={handleAlterarDados}
+            disabled={excluindo}
+          >
+            <View style={[styles.optionIconBox, { backgroundColor: COLORS.primaryLight }]}>
+              <Ionicons name="create-outline" size={20} color={COLORS.primary} />
+            </View>
             <Text style={styles.optionText}>Alterar dados</Text>
+            <Ionicons name="chevron-forward" size={18} color={COLORS.textSecondary} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.optionButton} onPress={handleExcluirConta}>
-            <Ionicons name="trash-outline" size={22} color="#E53935" />
-            <Text style={[styles.optionText, { color: "#E53935" }]}>Excluir conta</Text>
+          <TouchableOpacity
+            style={[styles.optionButton, styles.lastOptionButton]}
+            onPress={handleExcluirConta}
+            disabled={excluindo}
+          >
+            <View style={[styles.optionIconBox, { backgroundColor: COLORS.dangerLight }]}>
+              {excluindo ? (
+                <ActivityIndicator size="small" color={COLORS.danger} />
+              ) : (
+                <Ionicons name="trash-outline" size={20} color={COLORS.danger} />
+              )}
+            </View>
+            <Text style={[styles.optionText, { color: COLORS.danger }]}>
+              {excluindo ? "Excluindo conta..." : "Excluir conta"}
+            </Text>
+            <Ionicons name="chevron-forward" size={18} color={COLORS.danger} />
           </TouchableOpacity>
         </View>
 
+        {/* Botão secundário para voltar ao início */}
         <TouchableOpacity
-          style={styles.backButton}
+          style={styles.secondaryButton}
           onPress={() => navigation.navigate("Dashboard")}
+          disabled={excluindo}
         >
-          <Ionicons name="arrow-back-outline" size={20} color="#fff" />
-          <Text style={styles.backButtonText}>Voltar ao Início</Text>
+          <Ionicons name="home-outline" size={18} color={COLORS.primary} />
+          <Text style={styles.secondaryButtonText}>Voltar ao Início</Text>
         </TouchableOpacity>
       </ScrollView>
     </View>
@@ -107,20 +168,125 @@ export default function TelaConfiguracao() {
 }
 
 const styles = StyleSheet.create({
-  background: { flex: 1, backgroundColor: "#DDF3E0" },
-  container: { flexGrow: 1, padding: 20 },
+  screen: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+  },
+  container: {
+    flexGrow: 1,
+    padding: 20,
+    paddingBottom: 40,
+  },
   headerContainer: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 25,
+    gap: 14,
+    marginBottom: 24,
   },
-  headerText: { fontSize: 22, fontWeight: "bold", color: "#1B5E20" },
-  homeButton: { backgroundColor: "#C7E7D4", padding: 10, borderRadius: 10 },
-  card: { backgroundColor: "#C7E7D4", borderRadius: 12, padding: 20, marginBottom: 25, elevation: 2 },
-  sectionTitle: { fontSize: 18, fontWeight: "bold", color: "#1B5E20", marginBottom: 10 },
-  optionButton: { flexDirection: "row", alignItems: "center", paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: "#A5D6A7", gap: 10 },
-  optionText: { fontSize: 16, color: "#1B5E20", fontWeight: "500" },
-  backButton: { backgroundColor: "#4CAF50", flexDirection: "row", alignItems: "center", justifyContent: "center", paddingVertical: 14, borderRadius: 10, marginTop: 10 },
-  backButtonText: { color: "#fff", fontSize: 16, fontWeight: "bold", marginLeft: 8 },
+  backIconButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  headerTextGroup: {
+    flex: 1,
+  },
+  headerText: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: COLORS.textPrimary,
+  },
+  headerSubtitle: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
+  card: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 16,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
+    marginBottom: 16,
+  },
+  accountSummary: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 4,
+  },
+  avatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: COLORS.primaryLight,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  accountName: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: COLORS.textPrimary,
+  },
+  accountEmail: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: COLORS.border,
+    marginVertical: 14,
+  },
+  optionButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    gap: 12,
+  },
+  lastOptionButton: {
+    borderBottomWidth: 0,
+    paddingBottom: 4,
+  },
+  optionIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  optionText: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: "600",
+    color: COLORS.textPrimary,
+  },
+  secondaryButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1.5,
+    borderColor: COLORS.primary,
+    paddingVertical: 13,
+    borderRadius: 12,
+  },
+  secondaryButtonText: {
+    color: COLORS.primary,
+    fontSize: 15,
+    fontWeight: "600",
+  },
 });
