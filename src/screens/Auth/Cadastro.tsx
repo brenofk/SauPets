@@ -1,16 +1,54 @@
 import React, { useState } from "react";
-import { 
-  View, 
-  Text, 
-  TextInput, 
-  TouchableOpacity, 
-  StyleSheet, 
-  KeyboardAvoidingView, 
-  Platform, 
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
-  ActivityIndicator
+  ActivityIndicator,
 } from "react-native";
-import { API_URL } from '../../config/config';
+import { Ionicons } from "@expo/vector-icons";
+import { API_URL } from "../../config/config";
+
+const CORES_FORCA = {
+  fraca: "#D32F2F",
+  media: "#F57C00",
+  forte: "#2E7D32",
+};
+
+function avaliarForcaSenha(senha: string) {
+  const requisitos = [
+    { texto: "Mínimo de 12 caracteres", valido: senha.length >= 12 },
+    { texto: "1 letra maiúscula", valido: /[A-Z]/.test(senha) },
+    { texto: "1 letra minúscula", valido: /[a-z]/.test(senha) },
+    { texto: "1 número", valido: /\d/.test(senha) },
+    { texto: "1 símbolo (qualquer caractere especial)", valido: /[^A-Za-z0-9\s]/.test(senha) },
+  ];
+
+  const cumpridos = requisitos.filter((r) => r.valido).length;
+
+  let nivel: "fraca" | "media" | "forte" = "fraca";
+  let label = "Senha fraca";
+
+  if (cumpridos === requisitos.length) {
+    nivel = "forte";
+    label = "Senha forte";
+  } else if (cumpridos >= 3) {
+    nivel = "media";
+    label = "Senha média";
+  }
+
+  return {
+    requisitos,
+    valido: cumpridos === requisitos.length,
+    cor: CORES_FORCA[nivel],
+    label,
+    progresso: (cumpridos / requisitos.length) * 100,
+  };
+}
 
 export default function Cadastro({ navigation }: any) {
   const [nome, setNome] = useState("");
@@ -19,14 +57,13 @@ export default function Cadastro({ navigation }: any) {
   const [telefone, setTelefone] = useState("");
   const [senha, setSenha] = useState("");
   const [confirmarSenha, setConfirmarSenha] = useState("");
+  const [mostrarSenha, setMostrarSenha] = useState(false);
+  const [mostrarConfirmarSenha, setMostrarConfirmarSenha] = useState(false);
   const [erro, setErro] = useState(false);
   const [mensagemErro, setMensagemErro] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const validarSenha = (senha: string) => {
-    const regex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@#$\%^&+=!]).{6,}$/;
-    return regex.test(senha);
-  };
+  const analiseSenha = avaliarForcaSenha(senha);
 
   const handleCadastro = async () => {
     setErro(false);
@@ -38,17 +75,15 @@ export default function Cadastro({ navigation }: any) {
       return;
     }
 
-    if (!validarSenha(senha)) {
+    if (!analiseSenha.valido) {
       setErro(true);
-      setMensagemErro(
-        "A palavra-passe deve ter ao menos 6 caracteres, 1 maiúscula, 1 minúscula, 1 número e 1 caractere especial."
-      );
+      setMensagemErro("A senha ainda não atende a todos os requisitos.");
       return;
     }
 
     if (senha !== confirmarSenha) {
       setErro(true);
-      setMensagemErro("As palavras-passe não coincidem.");
+      setMensagemErro("As senhas não coincidem.");
       return;
     }
 
@@ -56,15 +91,13 @@ export default function Cadastro({ navigation }: any) {
       setLoading(true);
       const response = await fetch(`${API_URL}/usuarios`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ nome, cpf, email, telefone, senha }),
       });
 
       if (response.ok) {
         const data = await response.json();
-        alert(`🎉 Utilizador registado com sucesso! ID: ${data.id}`);
+        alert(`🎉 Usuário cadastrado com sucesso! ID: ${data.id}`);
         setNome("");
         setCpf("");
         setEmail("");
@@ -74,11 +107,12 @@ export default function Cadastro({ navigation }: any) {
         navigation.navigate("Login");
       } else {
         const errorData = await response.json();
-        alert(`❌ Erro: ${errorData.error || "Falha ao registar utilizador"}`);
+        setErro(true);
+        setMensagemErro(errorData.error || "Falha ao cadastrar usuário.");
       }
     } catch (error) {
       console.error(error);
-      alert("⚠️ Erro de ligação com o servidor.");
+      alert("⚠️ Erro de conexão com o servidor.");
     } finally {
       setLoading(false);
     }
@@ -86,13 +120,13 @@ export default function Cadastro({ navigation }: any) {
 
   const estiloInput = (campo: string) => {
     if (!erro) return styles.input;
-    if (!campo) return { ...styles.input, borderColor: "red" };
+    if (!campo) return { ...styles.input, borderColor: CORES_FORCA.fraca };
     return styles.input;
   };
 
   return (
-    <KeyboardAvoidingView 
-      style={{ flex: 1, backgroundColor: "#f9fdf9" }} 
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: "#f9fdf9" }}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <ScrollView contentContainerStyle={styles.scrollContainer} keyboardShouldPersistTaps="handled">
@@ -102,7 +136,7 @@ export default function Cadastro({ navigation }: any) {
 
           <TextInput
             style={estiloInput(nome)}
-            placeholder="O seu nome completo"
+            placeholder="Seu nome completo"
             value={nome}
             onChangeText={setNome}
           />
@@ -132,21 +166,64 @@ export default function Cadastro({ navigation }: any) {
             keyboardType="phone-pad"
           />
 
-          <TextInput
-            style={estiloInput(senha)}
-            placeholder="Mínimo de 6 caracteres"
-            secureTextEntry
-            value={senha}
-            onChangeText={setSenha}
-          />
+          <View style={styles.passwordContainer}>
+            <TextInput
+              style={[estiloInput(senha), styles.passwordInput]}
+              placeholder="Crie uma senha (mín. 12 caracteres)"
+              secureTextEntry={!mostrarSenha}
+              value={senha}
+              onChangeText={setSenha}
+            />
+            <TouchableOpacity
+              style={styles.eyeButton}
+              onPress={() => setMostrarSenha(!mostrarSenha)}
+            >
+              <Ionicons name={mostrarSenha ? "eye-off" : "eye"} size={22} color="#666" />
+            </TouchableOpacity>
+          </View>
 
-          <TextInput
-            style={estiloInput(confirmarSenha)}
-            placeholder="Confirme a sua palavra-passe"
-            secureTextEntry
-            value={confirmarSenha}
-            onChangeText={setConfirmarSenha}
-          />
+          {senha.length > 0 && (
+            <View style={styles.feedbackContainer}>
+              <View style={styles.barBackground}>
+                <View
+                  style={[
+                    styles.barFill,
+                    { width: `${analiseSenha.progresso}%`, backgroundColor: analiseSenha.cor },
+                  ]}
+                />
+              </View>
+              <Text style={[styles.strengthLabel, { color: analiseSenha.cor }]}>
+                {analiseSenha.label}
+              </Text>
+              {analiseSenha.requisitos.map((req, index) => (
+                <Text
+                  key={index}
+                  style={[
+                    styles.checklistItem,
+                    { color: req.valido ? CORES_FORCA.forte : "#666" },
+                  ]}
+                >
+                  {req.valido ? "✓" : "•"} {req.texto}
+                </Text>
+              ))}
+            </View>
+          )}
+
+          <View style={styles.passwordContainer}>
+            <TextInput
+              style={[estiloInput(confirmarSenha), styles.passwordInput]}
+              placeholder="Confirme sua senha"
+              secureTextEntry={!mostrarConfirmarSenha}
+              value={confirmarSenha}
+              onChangeText={setConfirmarSenha}
+            />
+            <TouchableOpacity
+              style={styles.eyeButton}
+              onPress={() => setMostrarConfirmarSenha(!mostrarConfirmarSenha)}
+            >
+              <Ionicons name={mostrarConfirmarSenha ? "eye-off" : "eye"} size={22} color="#666" />
+            </TouchableOpacity>
+          </View>
 
           {mensagemErro ? <Text style={styles.erro}>{mensagemErro}</Text> : null}
 
@@ -171,10 +248,7 @@ export default function Cadastro({ navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-  scrollContainer: {
-    flexGrow: 1,
-    justifyContent: "center",
-  },
+  scrollContainer: { flexGrow: 1, justifyContent: "center" },
   container: { padding: 20 },
   title: { fontSize: 24, fontWeight: "bold", textAlign: "center", marginBottom: 5 },
   subtitle: { textAlign: "center", marginBottom: 20, color: "#666" },
@@ -186,9 +260,53 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     backgroundColor: "#fff",
   },
-  button: { backgroundColor: "#4CAF50", padding: 15, borderRadius: 10, alignItems: "center", marginTop: 10 },
+  passwordContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    position: "relative",
+  },
+  passwordInput: {
+    flex: 1,
+    paddingRight: 45,
+  },
+  eyeButton: {
+    position: "absolute",
+    right: 12,
+    top: 12,
+  },
+  feedbackContainer: {
+    marginBottom: 12,
+    paddingHorizontal: 4,
+  },
+  barBackground: {
+    height: 6,
+    backgroundColor: "#e0e0e0",
+    borderRadius: 3,
+    overflow: "hidden",
+    marginBottom: 6,
+  },
+  barFill: {
+    height: "100%",
+    borderRadius: 3,
+  },
+  strengthLabel: {
+    fontSize: 12,
+    fontWeight: "bold",
+    marginBottom: 4,
+  },
+  checklistItem: {
+    fontSize: 12,
+    marginBottom: 2,
+  },
+  button: {
+    backgroundColor: "#4CAF50",
+    padding: 15,
+    borderRadius: 10,
+    alignItems: "center",
+    marginTop: 10,
+  },
   buttonText: { color: "#fff", fontWeight: "bold" },
-  erro: { color: "red", marginBottom: 10, textAlign: "center" },
+  erro: { color: CORES_FORCA.fraca, marginBottom: 10, textAlign: "center" },
   loginText: { marginTop: 15, textAlign: "center", color: "#333" },
   loginLink: { color: "#4CAF50", fontWeight: "bold" },
 });

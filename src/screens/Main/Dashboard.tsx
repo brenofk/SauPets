@@ -1,11 +1,10 @@
 // src/screens/Main/Dashboard.tsx
-import React, { useEffect, useState, useContext, useCallback } from "react";
+import React, { useState, useContext, useCallback } from "react";
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  FlatList,
   ActivityIndicator,
   ScrollView,
   Modal,
@@ -19,6 +18,22 @@ import { Picker } from "@react-native-picker/picker";
 import { AuthContext } from "../../contexts/AuthContext";
 import { API_URL } from "../../config/config";
 import { useFocusEffect } from "@react-navigation/native";
+
+const COLORS = {
+  bg: "#F7F9FC",
+  surface: "#FFFFFF",
+  border: "#E2E8F0",
+  primary: "#1B7A4E",
+  primaryLight: "#E8F5EE",
+  textPrimary: "#1E293B",
+  textSecondary: "#64748B",
+  danger: "#DC2626",
+  dangerLight: "#FEE2E2",
+  warning: "#D97706",
+  warningLight: "#FEF3C7",
+  info: "#2563EB",
+  infoLight: "#DBEAFE",
+};
 
 type Pet = {
   id: string;
@@ -295,154 +310,175 @@ export default function Dashboard({ navigation }: Props) {
   // JSX
   // =========================
   return (
-    <View style={{ flex: 1, backgroundColor: "#DDF3E0" }}>
-      <ScrollView contentContainerStyle={styles.container}>
+    <View style={styles.screen}>
+      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         {/* Cabeçalho */}
         <View style={styles.headerContainer}>
-          <View style={styles.profileButton}>
-            <Ionicons name="person-circle-outline" size={50} color="#4CAF50" />
+          <View style={styles.avatar}>
+            <Ionicons name="person" size={24} color={COLORS.primary} />
           </View>
-          <Text style={styles.headerText}>
-            Olá, {user?.name || user?.email || "Usuário"}
-          </Text>
+          <View style={styles.headerTextGroup}>
+            <Text style={styles.greetingLabel}>Bem-vindo de volta</Text>
+            <Text style={styles.headerText} numberOfLines={1}>
+              {user?.name || user?.email || "Usuário"}
+            </Text>
+          </View>
           <TouchableOpacity style={styles.menuButton} onPress={openMenu}>
-            <Ionicons name="menu-outline" size={30} color="#1B5E20" />
+            <Ionicons name="menu-outline" size={26} color={COLORS.textPrimary} />
           </TouchableOpacity>
         </View>
 
-        {/* Estatísticas */}
-        <View style={styles.statsContainer}>
-          {loadingStats ? (
-            <ActivityIndicator size="large" color="#4CAF50" />
-          ) : (
-            <>
-              <View style={styles.statCard}>
-                <Text style={styles.statValue}>{stats.totalPets}</Text>
-                <Text style={styles.statLabel}>Meus Pets</Text>
+        {/* Estatísticas (Grid 2x2) */}
+        {loadingStats ? (
+          <View style={styles.loadingBox}>
+            <ActivityIndicator size="large" color={COLORS.primary} />
+          </View>
+        ) : (
+          <View style={styles.statsGrid}>
+            <View style={styles.statCard}>
+              <View style={[styles.statIconBox, { backgroundColor: COLORS.primaryLight }]}>
+                <Ionicons name="paw-outline" size={20} color={COLORS.primary} />
               </View>
-              <View style={styles.statCard}>
-                <Text style={styles.statValue}>{stats.totalVaccines}</Text>
-                <Text style={styles.statLabel}>Vacinas</Text>
+              <Text style={styles.statValue}>{stats.totalPets}</Text>
+              <Text style={styles.statLabel}>Meus Pets</Text>
+            </View>
+
+            <View style={styles.statCard}>
+              <View style={[styles.statIconBox, { backgroundColor: COLORS.infoLight }]}>
+                <Ionicons name="medkit-outline" size={20} color={COLORS.info} />
               </View>
-              <View style={styles.statCard}>
-                <Text style={styles.statValue}>{stats.upcomingVaccines}</Text>
-                <Text style={styles.statLabel}>Próximas</Text>
+              <Text style={styles.statValue}>{stats.totalVaccines}</Text>
+              <Text style={styles.statLabel}>Vacinas</Text>
+            </View>
+
+            <View style={styles.statCard}>
+              <View style={[styles.statIconBox, { backgroundColor: COLORS.warningLight }]}>
+                <Ionicons name="calendar-outline" size={20} color={COLORS.warning} />
               </View>
-              <View style={styles.statCard}>
-                <Text style={styles.statValue}>{stats.overdueVaccines}</Text>
-                <Text style={styles.statLabel}>Atrasadas</Text>
+              <Text style={styles.statValue}>{stats.upcomingVaccines}</Text>
+              <Text style={styles.statLabel}>Próximas</Text>
+            </View>
+
+            <View style={styles.statCard}>
+              <View style={[styles.statIconBox, { backgroundColor: COLORS.dangerLight }]}>
+                <Ionicons name="alert-circle-outline" size={20} color={COLORS.danger} />
               </View>
-            </>
-          )}
-        </View>
+              <Text style={styles.statValue}>{stats.overdueVaccines}</Text>
+              <Text style={styles.statLabel}>Atrasadas</Text>
+            </View>
+          </View>
+        )}
 
         {/* Ações rápidas */}
         <View style={styles.actions}>
           <TouchableOpacity
-            style={[styles.actionButton, { backgroundColor: "#4CAF50" }]}
+            style={styles.primaryActionButton}
             onPress={() => navigation.navigate("TelaCadastroPet")}
           >
-            <Text style={styles.actionText}>+ Adicionar Pet</Text>
+            <Ionicons name="add" size={20} color="#FFF" />
+            <Text style={styles.primaryActionText}>Adicionar Pet</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.actionButton, { backgroundColor: "#A5D6A7" }]}
+            style={styles.secondaryActionButton}
             onPress={() => navigation.navigate("TelaCadastroVacinas")}
           >
-            <Text style={styles.actionText}>+ Adicionar Vacina</Text>
+            <Ionicons name="add" size={20} color={COLORS.primary} />
+            <Text style={styles.secondaryActionText}>Adicionar Vacina</Text>
           </TouchableOpacity>
         </View>
 
         {/* Mensagem de sucesso */}
         {successMessage ? (
-          <View style={{ backgroundColor: "#4CAF50", padding: 10, borderRadius: 8, marginBottom: 12 }}>
-            <Text style={{ color: "#FFF", fontWeight: "bold", textAlign: "center" }}>
-              {successMessage}
-            </Text>
+          <View style={styles.successBanner}>
+            <Ionicons name="checkmark-circle" size={20} color={COLORS.primary} />
+            <Text style={styles.successBannerText}>{successMessage}</Text>
           </View>
         ) : null}
 
         {/* Lista de Pets */}
         <Text style={styles.sectionTitle}>Pets Recentes</Text>
         {loadingPets ? (
-          <ActivityIndicator size="large" color="#4CAF50" />
+          <ActivityIndicator size="large" color={COLORS.primary} style={{ marginVertical: 16 }} />
         ) : recentPets.length === 0 ? (
-          <Text style={styles.noPetsText}>Nenhum pet encontrado.</Text>
+          <View style={styles.emptyCard}>
+            <Ionicons name="paw-outline" size={28} color={COLORS.textSecondary} />
+            <Text style={styles.emptyCardText}>Nenhum pet cadastrado ainda.</Text>
+          </View>
         ) : (
-          <FlatList
-            data={recentPets}
-            keyExtractor={(item) => item.id.toString()}
-            renderItem={({ item }) => (
-              <View style={styles.petItemRow}>
+          recentPets.map((item) => (
+            <View key={item.id.toString()} style={styles.itemCard}>
+              <TouchableOpacity
+                style={styles.itemCardInner}
+                onPress={() => handleEditPet(item)}
+              >
+                <Text style={styles.itemTitle}>{item.nome}</Text>
+                <Text style={styles.itemSubtitle}>
+                  {item.tipo}
+                  {item.sexo ? ` • ${item.sexo}` : ""}
+                  {item.peso ? ` • ${item.peso} kg` : ""}
+                </Text>
+              </TouchableOpacity>
+              <View style={styles.itemButtons}>
                 <TouchableOpacity
-                  style={styles.petItemInner}
                   onPress={() => handleEditPet(item)}
+                  style={styles.iconButton}
                 >
-                  <Text style={styles.petName}>{item.nome}</Text>
-                  <Text style={styles.petInfo}>{item.tipo}</Text>
+                  <Ionicons name="pencil-outline" size={18} color={COLORS.primary} />
                 </TouchableOpacity>
-                <View style={styles.itemButtons}>
-                  <TouchableOpacity
-                    onPress={() => handleEditPet(item)}
-                    style={styles.iconButton}
-                  >
-                    <Ionicons name="pencil-outline" size={20} color="#1B5E20" />
-                  </TouchableOpacity>
 
-                  <TouchableOpacity
-                    onPress={() => requestDelete("pet", item)}
-                    style={styles.iconButton}
-                  >
-                    <Ionicons name="trash-outline" size={20} color="#B00020" />
-                  </TouchableOpacity>
-                </View>
+                <TouchableOpacity
+                  onPress={() => requestDelete("pet", item)}
+                  style={[styles.iconButton, styles.deleteIconButton]}
+                >
+                  <Ionicons name="trash-outline" size={18} color={COLORS.danger} />
+                </TouchableOpacity>
               </View>
-            )}
-          />
+            </View>
+          ))
         )}
 
         {/* Lista de Vacinas */}
-        <Text style={styles.sectionTitle}>Vacinas Recentes</Text>
+        <Text style={[styles.sectionTitle, { marginTop: 20 }]}>Vacinas Recentes</Text>
         {vacinas.length === 0 ? (
-          <Text style={styles.noPetsText}>Nenhuma vacina encontrada.</Text>
+          <View style={styles.emptyCard}>
+            <Ionicons name="medkit-outline" size={28} color={COLORS.textSecondary} />
+            <Text style={styles.emptyCardText}>Nenhuma vacina registrada ainda.</Text>
+          </View>
         ) : (
-          <FlatList
-            data={vacinas}
-            keyExtractor={(item) => item.id.toString()}
-            renderItem={({ item }) => (
-              <View style={styles.petItemRow}>
+          vacinas.map((item) => (
+            <View key={item.id.toString()} style={styles.itemCard}>
+              <TouchableOpacity
+                style={styles.itemCardInner}
+                onPress={() => handleEditVacina(item)}
+              >
+                <Text style={styles.itemTitle}>{item.nome_vacina}</Text>
+                <Text style={styles.itemSubtitle}>Pet: {item.pet?.nome ?? "—"}</Text>
+                <Text style={styles.itemMeta}>
+                  Próxima dose:{" "}
+                  {item.data_reforco
+                    ? new Date(item.data_reforco).toLocaleDateString("pt-BR")
+                    : "—"}
+                </Text>
+              </TouchableOpacity>
+
+              <View style={styles.itemButtons}>
                 <TouchableOpacity
-                  style={styles.petItemInner}
                   onPress={() => handleEditVacina(item)}
+                  style={styles.iconButton}
                 >
-                  <Text style={styles.petName}>{item.nome_vacina}</Text>
-                  <Text>Pet: {item.pet?.nome ?? "—"}</Text>
-                  <Text>
-                    Próxima dose:{" "}
-                    {item.data_reforco
-                      ? new Date(item.data_reforco).toLocaleDateString("pt-BR")
-                      : "—"}
-                  </Text>
+                  <Ionicons name="pencil-outline" size={18} color={COLORS.primary} />
                 </TouchableOpacity>
 
-                <View style={styles.itemButtons}>
-                  <TouchableOpacity
-                    onPress={() => handleEditVacina(item)}
-                    style={styles.iconButton}
-                  >
-                    <Ionicons name="pencil-outline" size={20} color="#1B5E20" />
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    onPress={() => requestDelete("vacina", item)}
-                    style={styles.iconButton}
-                  >
-                    <Ionicons name="trash-outline" size={20} color="#B00020" />
-                  </TouchableOpacity>
-                </View>
+                <TouchableOpacity
+                  onPress={() => requestDelete("vacina", item)}
+                  style={[styles.iconButton, styles.deleteIconButton]}
+                >
+                  <Ionicons name="trash-outline" size={18} color={COLORS.danger} />
+                </TouchableOpacity>
               </View>
-            )}
-          />
+            </View>
+          ))
         )}
       </ScrollView>
 
@@ -450,26 +486,26 @@ export default function Dashboard({ navigation }: Props) {
       {/* Modal de confirmação */}
       <Modal visible={confirmModalVisible} transparent animationType="fade">
         <View style={styles.overlay}>
-          <View style={styles.petModal}>
+          <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Confirmação</Text>
-            <Text style={{ fontSize: 16, marginVertical: 12 }}>
+            <Text style={styles.modalMessage}>
               {confirmType === "pet"
                 ? `Deseja excluir o pet "${(confirmItem as Pet)?.nome}"?`
                 : `Deseja excluir a vacina "${(confirmItem as Vacina)?.nome_vacina}"?`}
             </Text>
             <View style={styles.modalButtons}>
               <TouchableOpacity
-                style={[styles.modalButton, { backgroundColor: "#B00020" }]}
+                style={[styles.modalButton, styles.modalCancelButton]}
                 onPress={cancelDelete}
               >
-                <Text style={styles.modalButtonText}>Cancelar</Text>
+                <Text style={styles.modalCancelText}>Cancelar</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.modalButton, { backgroundColor: "#4CAF50" }]}
+                style={[styles.modalButton, styles.modalDangerButton]}
                 onPress={confirmDelete}
               >
-                <Text style={styles.modalButtonText}>Confirmar</Text>
+                <Text style={styles.modalButtonText}>Excluir</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -483,7 +519,8 @@ export default function Dashboard({ navigation }: Props) {
         <Animated.View
           style={[styles.sideMenu, { transform: [{ translateX: slideAnim }] }]}
         >
-          <Text style={styles.menuTitle}>Menu</Text>
+          <Text style={styles.menuTitle}>SaúPet</Text>
+          <View style={styles.menuDivider} />
 
           <TouchableOpacity
             style={styles.menuItem}
@@ -492,7 +529,7 @@ export default function Dashboard({ navigation }: Props) {
               navigation.navigate("TelaConfiguracao");
             }}
           >
-            <Ionicons name="settings-outline" size={22} color="#1B5E20" />
+            <Ionicons name="settings-outline" size={22} color={COLORS.textPrimary} />
             <Text style={styles.menuItemText}>Configurações</Text>
           </TouchableOpacity>
 
@@ -500,12 +537,11 @@ export default function Dashboard({ navigation }: Props) {
             style={styles.menuItem}
             onPress={async () => {
               closeMenu();
-              await signOut();
-              navigation.reset({ index: 0, routes: [{ name: "Login" }] });
+              await handleLogout();
             }}
           >
-            <Ionicons name="log-out-outline" size={22} color="#1B5E20" />
-            <Text style={styles.menuItemText}>Sair</Text>
+            <Ionicons name="log-out-outline" size={22} color={COLORS.danger} />
+            <Text style={[styles.menuItemText, { color: COLORS.danger }]}>Sair</Text>
           </TouchableOpacity>
         </Animated.View>
       </Modal>
@@ -514,7 +550,7 @@ export default function Dashboard({ navigation }: Props) {
       {/* Modal de edição Pet */}
       <Modal visible={editPetModalVisible} transparent animationType="fade">
         <View style={styles.overlay}>
-          <View style={styles.petModal}>
+          <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Editar Pet</Text>
 
             <TextInput
@@ -524,23 +560,27 @@ export default function Dashboard({ navigation }: Props) {
               style={styles.input}
             />
 
-            <Picker
-              selectedValue={editedTipo}
-              onValueChange={(v) => setEditedTipo(v)}
-              style={styles.picker}
-            >
-              <Picker.Item label="Cachorro" value="Cachorro" />
-              <Picker.Item label="Gato" value="Gato" />
-            </Picker>
+            <View style={styles.pickerWrapper}>
+              <Picker
+                selectedValue={editedTipo}
+                onValueChange={(v) => setEditedTipo(v)}
+                style={styles.picker}
+              >
+                <Picker.Item label="Cachorro" value="Cachorro" />
+                <Picker.Item label="Gato" value="Gato" />
+              </Picker>
+            </View>
 
-            <Picker
-              selectedValue={editedSexo}
-              onValueChange={(v) => setEditedSexo(v)}
-              style={styles.picker}
-            >
-              <Picker.Item label="Macho" value="Macho" />
-              <Picker.Item label="Fêmea" value="Fêmea" />
-            </Picker>
+            <View style={styles.pickerWrapper}>
+              <Picker
+                selectedValue={editedSexo}
+                onValueChange={(v) => setEditedSexo(v)}
+                style={styles.picker}
+              >
+                <Picker.Item label="Macho" value="Macho" />
+                <Picker.Item label="Fêmea" value="Fêmea" />
+              </Picker>
+            </View>
 
             <TextInput
               placeholder="Peso (kg)"
@@ -552,14 +592,14 @@ export default function Dashboard({ navigation }: Props) {
 
             <View style={styles.modalButtons}>
               <TouchableOpacity
-                style={[styles.modalButton, { backgroundColor: "#B00020" }]}
+                style={[styles.modalButton, styles.modalCancelButton]}
                 onPress={() => setEditPetModalVisible(false)}
               >
-                <Text style={styles.modalButtonText}>Cancelar</Text>
+                <Text style={styles.modalCancelText}>Cancelar</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.modalButton, { backgroundColor: "#4CAF50" }]}
+                style={[styles.modalButton, styles.modalPrimaryButton]}
                 onPress={saveEditedPet}
               >
                 <Text style={styles.modalButtonText}>Salvar</Text>
@@ -573,7 +613,7 @@ export default function Dashboard({ navigation }: Props) {
       {/* Modal de edição Vacina */}
       <Modal visible={editVacinaModalVisible} transparent animationType="fade">
         <View style={styles.overlay}>
-          <View style={styles.petModal}>
+          <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Editar Vacina</Text>
 
             <TextInput
@@ -606,14 +646,14 @@ export default function Dashboard({ navigation }: Props) {
 
             <View style={styles.modalButtons}>
               <TouchableOpacity
-                style={[styles.modalButton, { backgroundColor: "#B00020" }]}
+                style={[styles.modalButton, styles.modalCancelButton]}
                 onPress={() => setEditVacinaModalVisible(false)}
               >
-                <Text style={styles.modalButtonText}>Cancelar</Text>
+                <Text style={styles.modalCancelText}>Cancelar</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.modalButton, { backgroundColor: "#4CAF50" }]}
+                style={[styles.modalButton, styles.modalPrimaryButton]}
                 onPress={saveEditedVacina}
               >
                 <Text style={styles.modalButtonText}>Salvar</Text>
@@ -627,36 +667,319 @@ export default function Dashboard({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16 },
-  headerContainer: { flexDirection: "row", alignItems: "center", marginBottom: 20 },
-  headerText: { fontSize: 18, fontWeight: "bold", marginLeft: 12, flex: 1 },
-  profileButton: {},
-  menuButton: {},
-  statsContainer: { flexDirection: "row", justifyContent: "space-between", marginBottom: 20 },
-  statCard: { flex: 1, backgroundColor: "#FFF", padding: 12, borderRadius: 8, marginHorizontal: 4, alignItems: "center" },
-  statValue: { fontSize: 18, fontWeight: "bold" },
-  statLabel: { fontSize: 14 },
-  actions: { flexDirection: "row", justifyContent: "space-between", marginBottom: 16 },
-  actionButton: { flex: 1, padding: 10, borderRadius: 8, marginHorizontal: 4 },
-  actionText: { textAlign: "center", color: "#FFF", fontWeight: "bold" },
-  sectionTitle: { fontSize: 18, fontWeight: "bold", marginVertical: 8 },
-  petItemRow: { flexDirection: "row", backgroundColor: "#FFF", padding: 12, borderRadius: 8, marginVertical: 4, alignItems: "center" },
-  petItemInner: { flex: 1 },
-  petName: { fontWeight: "bold", fontSize: 16 },
-  petInfo: { color: "#555" },
-  itemButtons: { flexDirection: "row" },
-  iconButton: { marginLeft: 8 },
-  noPetsText: { textAlign: "center", color: "#555", marginVertical: 12 },
-  overlay: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "rgba(0,0,0,0.5)" },
-  petModal: { backgroundColor: "#FFF", padding: 16, borderRadius: 8, width: "90%" },
-  modalTitle: { fontSize: 18, fontWeight: "bold", marginBottom: 12 },
-  modalButtons: { flexDirection: "row", justifyContent: "flex-end", marginTop: 12 },
-  modalButton: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: 6, marginLeft: 8 },
-  modalButtonText: { color: "#FFF", fontWeight: "bold" },
-  input: { borderWidth: 1, borderColor: "#CCC", borderRadius: 6, padding: 8, marginBottom: 8 },
-  picker: { borderWidth: 1, borderColor: "#CCC", borderRadius: 6, marginBottom: 8 },
-  sideMenu: { position: "absolute", top: 0, bottom: 0, left: 0, width: 300, backgroundColor: "#E8F5E9", padding: 16 },
-  menuTitle: { fontWeight: "bold", fontSize: 20, marginBottom: 20 },
-  menuItem: { flexDirection: "row", alignItems: "center", marginVertical: 8 },
-  menuItemText: { fontSize: 16, marginLeft: 12 },
+  screen: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+  },
+  container: {
+    padding: 20,
+    paddingBottom: 40,
+  },
+  headerContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 24,
+  },
+  avatar: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: COLORS.primaryLight,
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#C6E7D4",
+  },
+  headerTextGroup: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  greetingLabel: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+  },
+  headerText: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: COLORS.textPrimary,
+  },
+  menuButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  loadingBox: {
+    paddingVertical: 30,
+    alignItems: "center",
+  },
+  statsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    marginBottom: 16,
+  },
+  statCard: {
+    width: "48%",
+    backgroundColor: COLORS.surface,
+    borderRadius: 14,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  statIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 10,
+  },
+  statValue: {
+    fontSize: 22,
+    fontWeight: "700",
+    color: COLORS.textPrimary,
+  },
+  statLabel: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
+  actions: {
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 24,
+  },
+  primaryActionButton: {
+    flex: 1,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: COLORS.primary,
+    paddingVertical: 13,
+    borderRadius: 12,
+  },
+  primaryActionText: {
+    color: "#FFF",
+    fontWeight: "600",
+    fontSize: 14,
+  },
+  secondaryActionButton: {
+    flex: 1,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1.5,
+    borderColor: COLORS.primary,
+    paddingVertical: 13,
+    borderRadius: 12,
+  },
+  secondaryActionText: {
+    color: COLORS.primary,
+    fontWeight: "600",
+    fontSize: 14,
+  },
+  successBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: COLORS.primaryLight,
+    borderWidth: 1,
+    borderColor: "#B7DFC8",
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 16,
+  },
+  successBannerText: {
+    color: COLORS.primary,
+    fontWeight: "600",
+    fontSize: 13,
+    flex: 1,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: COLORS.textPrimary,
+    marginBottom: 10,
+  },
+  emptyCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingVertical: 24,
+    paddingHorizontal: 16,
+    alignItems: "center",
+    gap: 8,
+  },
+  emptyCardText: {
+    color: COLORS.textSecondary,
+    fontSize: 14,
+  },
+  itemCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: COLORS.surface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 14,
+    marginBottom: 10,
+  },
+  itemCardInner: {
+    flex: 1,
+  },
+  itemTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: COLORS.textPrimary,
+  },
+  itemSubtitle: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
+  itemMeta: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    marginTop: 4,
+  },
+  itemButtons: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  iconButton: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    backgroundColor: COLORS.primaryLight,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  deleteIconButton: {
+    backgroundColor: COLORS.dangerLight,
+  },
+  overlay: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "rgba(15, 23, 42, 0.45)",
+  },
+  modalCard: {
+    backgroundColor: COLORS.surface,
+    padding: 20,
+    borderRadius: 16,
+    width: "90%",
+    maxWidth: 400,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: COLORS.textPrimary,
+    marginBottom: 12,
+  },
+  modalMessage: {
+    fontSize: 15,
+    color: COLORS.textSecondary,
+    marginBottom: 16,
+  },
+  modalButtons: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: 10,
+    marginTop: 12,
+  },
+  modalButton: {
+    paddingVertical: 10,
+    paddingHorizontal: 18,
+    borderRadius: 10,
+  },
+  modalPrimaryButton: {
+    backgroundColor: COLORS.primary,
+  },
+  modalDangerButton: {
+    backgroundColor: COLORS.danger,
+  },
+  modalCancelButton: {
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  modalButtonText: {
+    color: "#FFF",
+    fontWeight: "600",
+  },
+  modalCancelText: {
+    color: COLORS.textPrimary,
+    fontWeight: "600",
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 10,
+    backgroundColor: COLORS.bg,
+    color: COLORS.textPrimary,
+  },
+  pickerWrapper: {
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 10,
+    marginBottom: 10,
+    backgroundColor: COLORS.bg,
+    overflow: "hidden",
+  },
+  picker: {
+    color: COLORS.textPrimary,
+  },
+  sideMenu: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: 280,
+    backgroundColor: COLORS.surface,
+    padding: 24,
+    shadowColor: "#000",
+    shadowOffset: { width: 2, height: 0 },
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    elevation: 8,
+  },
+  menuTitle: {
+    fontWeight: "700",
+    fontSize: 22,
+    color: COLORS.primary,
+    marginBottom: 16,
+  },
+  menuDivider: {
+    height: 1,
+    backgroundColor: COLORS.border,
+    marginBottom: 16,
+  },
+  menuItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 12,
+  },
+  menuItemText: {
+    fontSize: 16,
+    fontWeight: "500",
+    color: COLORS.textPrimary,
+    marginLeft: 12,
+  },
 });
