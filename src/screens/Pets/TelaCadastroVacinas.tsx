@@ -7,13 +7,17 @@ import {
   StyleSheet,
   ActivityIndicator,
   Platform,
+  Alert,
+  ScrollView,
+  KeyboardAvoidingView,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { Picker } from "@react-native-picker/picker";
 import { StackNavigationProp } from "@react-navigation/stack";
 import { RootStackParamList } from "../../../types";
 import { AuthContext } from "../../contexts/AuthContext";
-import { API_URL } from '../../config/config';
-
+import { API_URL } from "../../config/config";
+import { COLORS } from "../../estilos/cores";
 
 type VacinasScreenNavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -24,9 +28,15 @@ type Props = {
   navigation: VacinasScreenNavigationProp;
 };
 
+type PetItem = {
+  id: number;
+  nome: string;
+  tipo?: string;
+};
+
 export default function TelaCadastroVacinas({ navigation }: Props) {
   const { user } = useContext(AuthContext);
-  const [pets, setPets] = useState<{ id: number; nome: string }[]>([]);
+  const [pets, setPets] = useState<PetItem[]>([]);
   const [selectedPetId, setSelectedPetId] = useState<string>("");
   const [vacina, setVacina] = useState("");
   const [dataAplicacao, setDataAplicacao] = useState("");
@@ -34,20 +44,35 @@ export default function TelaCadastroVacinas({ navigation }: Props) {
   const [veterinario, setVeterinario] = useState("");
   const [loading, setLoading] = useState(false);
   const [carregandoPets, setCarregandoPets] = useState(true);
-  const [erros, setErros] = useState<{ pet?: string; vacina?: string; data?: string }>({});
+  const [erros, setErros] = useState<{
+    pet?: string;
+    vacina?: string;
+    data?: string;
+  }>({});
+
+  const mostrarAlerta = (titulo: string, mensagem: string) => {
+    if (Platform.OS === "web") {
+      window.alert(`${titulo}\n\n${mensagem}`);
+    } else {
+      Alert.alert(titulo, mensagem);
+    }
+  };
 
   // Buscar pets do usuário logado
   useEffect(() => {
     const fetchPets = async () => {
-      if (!user) return;
+      if (!user) {
+        setCarregandoPets(false);
+        return;
+      }
 
       try {
         const response = await fetch(`${API_URL}/pets/${user.id}`);
         const data = await response.json();
-        setPets(data);
+        setPets(Array.isArray(data) ? data : []);
       } catch (error) {
         console.error("Erro ao buscar pets:", error);
-        window.alert("❌ Não foi possível carregar os pets.");
+        mostrarAlerta("Erro", "Não foi possível carregar os pets.");
       } finally {
         setCarregandoPets(false);
       }
@@ -55,6 +80,12 @@ export default function TelaCadastroVacinas({ navigation }: Props) {
 
     fetchPets();
   }, [user]);
+
+  const limparErro = (campo: "pet" | "vacina" | "data") => {
+    if (erros[campo]) {
+      setErros((prev) => ({ ...prev, [campo]: undefined }));
+    }
+  };
 
   // Função para salvar vacina
   const handleSalvar = async () => {
@@ -76,12 +107,10 @@ export default function TelaCadastroVacinas({ navigation }: Props) {
       const novaVacina = {
         pet_id: Number(selectedPetId),
         nome_vacina: vacina.trim(),
-        data_aplicacao: dataAplicacao || null,
-        data_reforco: dataReforco || null,
-        veterinario: veterinario || null,
+        data_aplicacao: dataAplicacao.trim() || null,
+        data_reforco: dataReforco.trim() || null,
+        veterinario: veterinario.trim() || null,
       };
-
-      console.log("📦 Enviando vacina:", novaVacina);
 
       const response = await fetch(`${API_URL}/vacinas`, {
         method: "POST",
@@ -90,193 +119,376 @@ export default function TelaCadastroVacinas({ navigation }: Props) {
       });
 
       const data = await response.json();
-      console.log("📥 Resposta do servidor:", data);
 
       if (!response.ok) {
-        throw new Error(data.message || "Erro ao cadastrar vacina");
+        throw new Error(data.error || data.message || "Erro ao cadastrar vacina");
       }
 
       const petNome =
         pets.find((p) => p.id === Number(selectedPetId))?.nome || "Pet";
 
-      // ✅ Exibe mensagem de sucesso no navegador
-      window.alert(`✅ Vacina cadastrada com sucesso para ${petNome}!`);
+      mostrarAlerta(
+        "Sucesso",
+        `Vacina cadastrada com sucesso para ${petNome}!`
+      );
 
-      // Resetar campos
       setSelectedPetId("");
       setVacina("");
       setDataAplicacao("");
       setDataReforco("");
       setVeterinario("");
       setErros({});
+
+      navigation.goBack();
     } catch (error) {
-      console.error("❌ Erro ao salvar vacina:", error);
-      window.alert("⚠️ Não foi possível cadastrar a vacina. Verifique a conexão com o servidor.");
+      console.error("Erro ao salvar vacina:", error);
+      mostrarAlerta(
+        "Erro",
+        "Não foi possível cadastrar a vacina. Verifique a conexão com o servidor."
+      );
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <View style={styles.container}>
-      <View style={styles.card}>
-        {carregandoPets ? (
-          <ActivityIndicator size="large" color="#4CAF50" />
-        ) : (
-          <>
-            <Text style={styles.label}>Selecione o Pet</Text>
-            <View style={styles.pickerContainer}>
-              <Picker
-                selectedValue={selectedPetId}
-                onValueChange={(itemValue) => setSelectedPetId(itemValue)}
-                style={styles.picker}
-              >
-                <Picker.Item label="Selecione..." value="" />
-                {pets.map((pet) => (
-                  <Picker.Item
-                    key={pet.id}
-                    label={pet.nome}
-                    value={pet.id.toString()}
-                  />
-                ))}
-              </Picker>
+    <KeyboardAvoidingView
+      style={styles.screen}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
+      <ScrollView
+        contentContainerStyle={styles.scrollContainer}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Cabeçalho */}
+        <View style={styles.header}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => navigation.goBack()}
+          >
+            <Ionicons name="arrow-back" size={22} color={COLORS.textPrimary} />
+          </TouchableOpacity>
+          <View>
+            <Text style={styles.headerTitle}>Nova Vacina</Text>
+            <Text style={styles.headerSubtitle}>
+              Registre a aplicação e o reforço do pet
+            </Text>
+          </View>
+        </View>
+
+        {/* Formulário em Card */}
+        <View style={styles.card}>
+          {carregandoPets ? (
+            <View style={styles.loadingBox}>
+              <ActivityIndicator size="large" color={COLORS.primary} />
+              <Text style={styles.loadingText}>Carregando seus pets...</Text>
             </View>
-            {erros.pet && <Text style={styles.erroTexto}>{erros.pet}</Text>}
+          ) : (
+            <>
+              {/* Pet */}
+              <Text style={styles.label}>
+                Selecione o pet <Text style={styles.required}>*</Text>
+              </Text>
 
-            <Text style={styles.label}>Nome da Vacina</Text>
-            <TextInput
-              placeholder="Ex: Antirrábica"
-              placeholderTextColor="#777"
-              style={styles.input}
-              value={vacina}
-              onChangeText={setVacina}
-            />
-            {erros.vacina && <Text style={styles.erroTexto}>{erros.vacina}</Text>}
-
-            <Text style={styles.label}>Data de Aplicação</Text>
-            <TextInput
-              placeholder="Ex: 2025-11-07"
-              placeholderTextColor="#777"
-              style={styles.input}
-              value={dataAplicacao}
-              onChangeText={setDataAplicacao}
-            />
-            {erros.data && <Text style={styles.erroTexto}>{erros.data}</Text>}
-
-            <Text style={styles.label}>Data de Reforço (opcional)</Text>
-            <TextInput
-              placeholder="Ex: 2026-11-07"
-              placeholderTextColor="#777"
-              style={styles.input}
-              value={dataReforco}
-              onChangeText={setDataReforco}
-            />
-
-            <Text style={styles.label}>Veterinário (opcional)</Text>
-            <TextInput
-              placeholder="Ex: Dr. Carlos"
-              placeholderTextColor="#777"
-              style={styles.input}
-              value={veterinario}
-              onChangeText={setVeterinario}
-            />
-
-            <TouchableOpacity
-              style={[styles.botao, styles.botaoPrimario]}
-              onPress={handleSalvar}
-              disabled={loading}
-            >
-              {loading ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text style={styles.botaoTexto}>Salvar Vacina</Text>
+              {pets.length > 0 && pets.length <= 4 && (
+                <View style={styles.chipsWrap}>
+                  {pets.map((pet) => {
+                    const selected = selectedPetId === pet.id.toString();
+                    return (
+                      <TouchableOpacity
+                        key={pet.id}
+                        style={[
+                          styles.petChip,
+                          selected && styles.petChipSelected,
+                          erros.pet && !selected && styles.petChipError,
+                        ]}
+                        onPress={() => {
+                          setSelectedPetId(selected ? "" : pet.id.toString());
+                          limparErro("pet");
+                        }}
+                      >
+                        <Ionicons
+                          name="paw-outline"
+                          size={16}
+                          color={selected ? COLORS.primary : COLORS.textSecondary}
+                        />
+                        <Text
+                          style={[
+                            styles.petChipText,
+                            selected && styles.petChipTextSelected,
+                          ]}
+                        >
+                          {pet.nome}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
               )}
-            </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[styles.botao, styles.botaoSecundario]}
-              onPress={() => navigation.goBack()}
-            >
-              <Text style={styles.botaoTexto}>Voltar</Text>
-            </TouchableOpacity>
-          </>
-        )}
-      </View>
-    </View>
+              <View
+                style={[
+                  styles.pickerWrapper,
+                  erros.pet && styles.inputError,
+                ]}
+              >
+                <Picker
+                  selectedValue={selectedPetId}
+                  onValueChange={(itemValue) => {
+                    setSelectedPetId(itemValue);
+                    limparErro("pet");
+                  }}
+                  style={styles.picker}
+                >
+                  <Picker.Item label="Selecione na lista..." value="" />
+                  {pets.map((pet) => (
+                    <Picker.Item
+                      key={pet.id}
+                      label={pet.nome}
+                      value={pet.id.toString()}
+                    />
+                  ))}
+                </Picker>
+              </View>
+              {erros.pet && <Text style={styles.erroTexto}>{erros.pet}</Text>}
+
+              {/* Nome da Vacina */}
+              <Text style={styles.label}>
+                Nome da vacina <Text style={styles.required}>*</Text>
+              </Text>
+              <TextInput
+                placeholder="Ex: Antirrábica"
+                placeholderTextColor={COLORS.textSecondary}
+                style={[styles.input, erros.vacina && styles.inputError]}
+                value={vacina}
+                onChangeText={(text) => {
+                  setVacina(text);
+                  limparErro("vacina");
+                }}
+              />
+              {erros.vacina && (
+                <Text style={styles.erroTexto}>{erros.vacina}</Text>
+              )}
+
+              {/* Data de Aplicação */}
+              <Text style={styles.label}>
+                Data de aplicação <Text style={styles.required}>*</Text>
+              </Text>
+              <TextInput
+                placeholder="Ex: 2026-12-04"
+                placeholderTextColor={COLORS.textSecondary}
+                style={[styles.input, erros.data && styles.inputError]}
+                value={dataAplicacao}
+                onChangeText={(text) => {
+                  setDataAplicacao(text);
+                  limparErro("data");
+                }}
+              />
+              {erros.data && <Text style={styles.erroTexto}>{erros.data}</Text>}
+
+              {/* Data de Reforço */}
+              <Text style={styles.label}>
+                Data de reforço <Text style={styles.optional}>(opcional)</Text>
+              </Text>
+              <TextInput
+                placeholder="Ex: 2027-12-04"
+                placeholderTextColor={COLORS.textSecondary}
+                style={styles.input}
+                value={dataReforco}
+                onChangeText={setDataReforco}
+              />
+
+              {/* Veterinário */}
+              <Text style={styles.label}>
+                Veterinário <Text style={styles.optional}>(opcional)</Text>
+              </Text>
+              <TextInput
+                placeholder="Ex: Dr. Carlos"
+                placeholderTextColor={COLORS.textSecondary}
+                style={styles.input}
+                value={veterinario}
+                onChangeText={setVeterinario}
+              />
+
+              {/* Botão Principal */}
+              <TouchableOpacity
+                style={[styles.primaryButton, loading && { opacity: 0.7 }]}
+                onPress={handleSalvar}
+                disabled={loading}
+              >
+                {loading ? (
+                  <ActivityIndicator color="#FFF" />
+                ) : (
+                  <>
+                    <Ionicons
+                      name="checkmark-circle-outline"
+                      size={20}
+                      color="#FFF"
+                    />
+                    <Text style={styles.primaryButtonText}>Salvar Vacina</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </>
+          )}
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
-// =====================
-// 🎨 Estilos
-// =====================
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
-    backgroundColor: "#DDF3E0",
+    backgroundColor: COLORS.bg,
+  },
+  scrollContainer: {
+    padding: 20,
+    paddingBottom: 40,
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    marginBottom: 20,
+  },
+  backButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
     justifyContent: "center",
     alignItems: "center",
-    padding: 20,
+  },
+  headerTitle: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: COLORS.textPrimary,
+  },
+  headerSubtitle: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    marginTop: 2,
   },
   card: {
-    backgroundColor: "#C7E7D4",
-    padding: 25,
+    backgroundColor: COLORS.surface,
     borderRadius: 16,
-    width: "90%",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.2,
-    shadowRadius: 5,
-    elevation: 5,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  loadingBox: {
+    paddingVertical: 32,
+    alignItems: "center",
+    gap: 10,
+  },
+  loadingText: {
+    color: COLORS.textSecondary,
+    fontSize: 14,
   },
   label: {
-    fontSize: 16,
-    color: "#1B5E20",
-    marginBottom: 6,
-    fontWeight: "600",
-  },
-  input: {
-    width: "100%",
-    backgroundColor: "#fff",
-    padding: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "#A5D6A7",
     fontSize: 14,
-    color: "#333",
+    fontWeight: "600",
+    color: COLORS.textPrimary,
+    marginBottom: 8,
+  },
+  required: {
+    color: COLORS.danger,
+  },
+  optional: {
+    fontWeight: "400",
+    color: COLORS.textSecondary,
+    fontSize: 12,
+  },
+  chipsWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
     marginBottom: 10,
   },
-  pickerContainer: {
+  petChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.bg,
+  },
+  petChipSelected: {
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.primaryLight,
+  },
+  petChipError: {
+    borderColor: COLORS.danger,
+  },
+  petChipText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: COLORS.textSecondary,
+  },
+  petChipTextSelected: {
+    color: COLORS.primary,
+  },
+  pickerWrapper: {
     borderWidth: 1,
-    borderColor: "#A5D6A7",
-    borderRadius: 8,
-    marginBottom: 10,
-    backgroundColor: "#fff",
+    borderColor: COLORS.border,
+    borderRadius: 10,
+    marginBottom: 14,
+    backgroundColor: COLORS.bg,
     overflow: "hidden",
   },
   picker: {
     height: Platform.OS === "ios" ? 150 : 50,
     width: "100%",
+    color: COLORS.textPrimary,
+  },
+  input: {
+    width: "100%",
+    backgroundColor: COLORS.bg,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    fontSize: 15,
+    color: COLORS.textPrimary,
+    marginBottom: 14,
+  },
+  inputError: {
+    borderColor: COLORS.danger,
+    backgroundColor: COLORS.dangerLight,
   },
   erroTexto: {
-    color: "red",
-    fontSize: 13,
-    marginBottom: 10,
+    color: COLORS.danger,
+    fontSize: 12,
+    marginTop: -8,
+    marginBottom: 12,
+    fontWeight: "500",
   },
-  botao: {
-    paddingVertical: 14,
-    borderRadius: 10,
+  primaryButton: {
+    flexDirection: "row",
+    justifyContent: "center",
     alignItems: "center",
-    marginBottom: 15,
+    gap: 8,
+    backgroundColor: COLORS.primary,
+    paddingVertical: 14,
+    borderRadius: 12,
+    marginTop: 6,
   },
-  botaoPrimario: {
-    backgroundColor: "#4CAF50",
-  },
-  botaoSecundario: {
-    backgroundColor: "#A5D6A7",
-  },
-  botaoTexto: {
-    color: "#fff",
-    fontWeight: "bold",
-    fontSize: 16,
+  primaryButtonText: {
+    color: "#FFF",
+    fontWeight: "600",
+    fontSize: 15,
   },
 });

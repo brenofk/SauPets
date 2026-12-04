@@ -303,7 +303,7 @@ export default function Dashboard({ navigation }: Props) {
             <Ionicons name="person" size={24} color={COLORS.primary} />
           </View>
           <View style={styles.headerTextGroup}>
-            <Text style={styles.greetingLabel}>Bem-vindo de volta</Text>
+            <Text style={styles.greetingLabel}>Bem-vindo!</Text>
             <Text style={styles.headerText} numberOfLines={1}>
               {user?.name || user?.email || "Usuário"}
             </Text>
@@ -341,7 +341,7 @@ export default function Dashboard({ navigation }: Props) {
                 <Ionicons name="calendar-outline" size={20} color={COLORS.warning} />
               </View>
               <Text style={styles.statValue}>{stats.upcomingVaccines}</Text>
-              <Text style={styles.statLabel}>Próximas</Text>
+              <Text style={styles.statLabel}>Próximos 30 dias</Text>
             </View>
 
             <View style={styles.statCard}>
