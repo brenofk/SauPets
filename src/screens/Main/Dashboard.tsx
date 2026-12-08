@@ -1,5 +1,6 @@
 // src/screens/Main/Dashboard.tsx
 import React, { useState, useContext, useCallback } from "react";
+import { SeletorData } from "../../components/SeletorData";
 import {
   View,
   Text,
@@ -608,18 +609,16 @@ export default function Dashboard({ navigation }: Props) {
               style={styles.input}
             />
 
-            <TextInput
+            <SeletorData
+              valor={editedDataAplicacao}
+              aoMudar={setEditedDataAplicacao}
               placeholder="Data Aplicação"
-              value={editedDataAplicacao}
-              onChangeText={setEditedDataAplicacao}
-              style={styles.input}
             />
 
-            <TextInput
+            <SeletorData
+              valor={editedDataReforco}
+              aoMudar={setEditedDataReforco}
               placeholder="Data Reforço"
-              value={editedDataReforco}
-              onChangeText={setEditedDataReforco}
-              style={styles.input}
             />
 
             <TextInput

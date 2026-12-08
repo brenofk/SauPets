@@ -18,6 +18,7 @@ import { RootStackParamList } from "../../../types";
 import { AuthContext } from "../../contexts/AuthContext";
 import { API_URL } from "../../config/config";
 import { COLORS } from "../../estilos/cores";
+import { SeletorData } from "../../components/SeletorData";
 
 type VacinasScreenNavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -275,15 +276,15 @@ export default function TelaCadastroVacinas({ navigation }: Props) {
               <Text style={styles.label}>
                 Data de aplicação <Text style={styles.required}>*</Text>
               </Text>
-              <TextInput
-                placeholder="Ex: 2026-12-04"
-                placeholderTextColor={COLORS.textSecondary}
-                style={[styles.input, erros.data && styles.inputError]}
-                value={dataAplicacao}
-                onChangeText={(text) => {
-                  setDataAplicacao(text);
+              <SeletorData
+                valor={dataAplicacao}
+                aoMudar={(novaData) => {
+                  setDataAplicacao(novaData);
                   limparErro("data");
                 }}
+                placeholder="Selecionar data"
+                temErro={Boolean(erros.data)}
+                containerStyle={{ marginBottom: 14 }}
               />
               {erros.data && <Text style={styles.erroTexto}>{erros.data}</Text>}
 
@@ -291,12 +292,11 @@ export default function TelaCadastroVacinas({ navigation }: Props) {
               <Text style={styles.label}>
                 Data de reforço <Text style={styles.optional}>(opcional)</Text>
               </Text>
-              <TextInput
-                placeholder="Ex: 2027-12-04"
-                placeholderTextColor={COLORS.textSecondary}
-                style={styles.input}
-                value={dataReforco}
-                onChangeText={setDataReforco}
+              <SeletorData
+                valor={dataReforco}
+                aoMudar={setDataReforco}
+                placeholder="Selecionar data"
+                containerStyle={{ marginBottom: 14 }}
               />
 
               {/* Veterinário */}
