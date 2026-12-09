@@ -597,7 +597,7 @@ export default function Dashboard({ navigation, route }: Props) {
       />
 
       {/* ============================================ */}
-      {/* Modal Sobre o SaúPet */}
+      {/* Modal Sobre o SauPet */}
       <Modal
         visible={sobreModalVisible}
         transparent
@@ -616,7 +616,7 @@ export default function Dashboard({ navigation, route }: Props) {
               <View style={styles.sobreBadge}>
                 <Ionicons name="paw" size={26} color={COLORS.primary} />
               </View>
-              <Text style={styles.sobreTitle}>SaúPet</Text>
+              <Text style={styles.sobreTitle}>SauPet</Text>
               <View style={styles.sobreVersionBadge}>
                 <Text style={styles.sobreVersionText}>v1.0.0</Text>
               </View>
@@ -635,7 +635,7 @@ export default function Dashboard({ navigation, route }: Props) {
                 color={COLORS.primary}
               />
               <Text style={styles.sobreCreditsText}>
-                Desenvolvido para a comunidade SaúPet • Projeto Educacional
+                Desenvolvido para a comunidade SauPet • Projeto Educacional
               </Text>
             </View>
 

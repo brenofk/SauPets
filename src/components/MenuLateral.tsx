@@ -189,7 +189,7 @@ export function MenuLateral({
               <View style={styles.brandRow}>
                 <IlustracaoGatinho />
                 <View style={styles.brandTextBox}>
-                  <Text style={styles.brandTitle}>SaúPet</Text>
+                  <Text style={styles.brandTitle}>SauPet</Text>
                   <Text style={styles.brandSubtitle}>
                     Cuidando de quem te faz feliz
                   </Text>
@@ -326,7 +326,7 @@ export function MenuLateral({
                   color={COLORS.textPrimary}
                 />
               </View>
-              <Text style={styles.menuItemText}>Sobre o SaúPet</Text>
+              <Text style={styles.menuItemText}>Sobre o SauPet</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
