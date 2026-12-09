@@ -3,6 +3,8 @@ import express from "express";
 import cors from "cors";
 import bcrypt from "bcrypt";
 import { PrismaClient } from "@prisma/client";
+import swaggerUi from "swagger-ui-express";
+import { swaggerDocument } from "./swagger.js";
 
 const app = express();
 const prisma = new PrismaClient();
@@ -10,6 +12,7 @@ const SALT_ROUNDS = 10;
 
 app.use(cors());
 app.use(express.json());
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
 // =======================
 // Funções auxiliares
