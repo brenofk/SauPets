@@ -172,7 +172,13 @@ export default function TelaAlterarInfoUser() {
         <View style={styles.header}>
           <TouchableOpacity
             style={styles.backButton}
-            onPress={() => navigation.navigate("TelaConfiguracao")}
+            onPress={() => {
+              if (navigation.canGoBack()) {
+                navigation.goBack();
+              } else {
+                navigation.navigate("TelaConfiguracao");
+              }
+            }}
           >
             <Ionicons name="arrow-back" size={22} color={COLORS.textPrimary} />
           </TouchableOpacity>
@@ -331,9 +337,9 @@ export default function TelaAlterarInfoUser() {
 
       <ModalSucesso
         visible={modalSucessoVisible}
-        titulo="Dados atualizados!"
-        mensagem="Suas informações foram salvas com sucesso."
-        textoBotao="Concluir"
+        titulo="Sucesso!"
+        mensagem="Dados do usuário atualizados com sucesso!"
+        textoBotao="Continuar"
         onClose={() => {
           setModalSucessoVisible(false);
           navigation.navigate("TelaConfiguracao");

@@ -1,6 +1,8 @@
 // src/screens/Main/Dashboard.tsx
 import React, { useState, useContext, useCallback } from "react";
 import { SeletorData } from "../../components/SeletorData";
+import { MenuLateral } from "../../components/MenuLateral";
+import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
 import {
   View,
   Text,
@@ -9,13 +11,12 @@ import {
   ActivityIndicator,
   ScrollView,
   Modal,
-  Alert,
   Animated,
   Pressable,
   TextInput,
+  Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { Picker } from "@react-native-picker/picker";
 import { AuthContext } from "../../contexts/AuthContext";
 import { API_URL } from "../../config/config";
 import { useFocusEffect } from "@react-navigation/native";
@@ -49,9 +50,14 @@ type Stats = {
 
 type Props = {
   navigation: any;
+  route?: {
+    params?: {
+      abrirMenuAoVoltar?: boolean;
+    };
+  };
 };
 
-export default function Dashboard({ navigation }: Props) {
+export default function Dashboard({ navigation, route }: Props) {
   const { user, signOut } = useContext(AuthContext);
 
   const [stats, setStats] = useState<Stats>({
@@ -76,7 +82,27 @@ export default function Dashboard({ navigation }: Props) {
   const [confirmModalVisible, setConfirmModalVisible] = useState(false);
   const [confirmType, setConfirmType] = useState<"pet" | "vacina" | null>(null);
   const [confirmItem, setConfirmItem] = useState<Pet | Vacina | null>(null);
-  const [successMessage, setSuccessMessage] = useState("");
+  const [excluindoItem, setExcluindoItem] = useState(false);
+  const [sobreModalVisible, setSobreModalVisible] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    visible: boolean;
+    tipo: TipoFeedback;
+    titulo: string;
+    mensagem: string;
+  }>({
+    visible: false,
+    tipo: "sucesso",
+    titulo: "",
+    mensagem: "",
+  });
+
+  const mostrarFeedback = (
+    tipo: TipoFeedback,
+    titulo: string,
+    mensagem: string
+  ) => {
+    setFeedback({ visible: true, tipo, titulo, mensagem });
+  };
 
   // =========================
   // Modais de edição
@@ -86,6 +112,25 @@ export default function Dashboard({ navigation }: Props) {
   const [editedTipo, setEditedTipo] = useState("Cachorro");
   const [editedSexo, setEditedSexo] = useState("M");
   const [editedPeso, setEditedPeso] = useState("");
+  const [erroPesoPet, setErroPesoPet] = useState<string | null>(null);
+  const [petInputFocus, setPetInputFocus] = useState<"nome" | "peso" | null>(
+    null
+  );
+
+  const filtrarPesoDecimal = (texto: string): string => {
+    const limpo = texto.replace(/[^0-9.,]/g, "");
+    let encontrouSeparador = false;
+    return limpo
+      .split("")
+      .filter((char) => {
+        if (char === "," || char === ".") {
+          if (encontrouSeparador) return false;
+          encontrouSeparador = true;
+        }
+        return true;
+      })
+      .join("");
+  };
 
   const [editVacinaModalVisible, setEditVacinaModalVisible] = useState(false);
   const [editedNomeVacina, setEditedNomeVacina] = useState("");
@@ -168,7 +213,11 @@ export default function Dashboard({ navigation }: Props) {
   useFocusEffect(
     useCallback(() => {
       fetchDashboardData();
-    }, [fetchDashboardData])
+      if (route?.params?.abrirMenuAoVoltar) {
+        openMenu();
+        navigation.setParams({ abrirMenuAoVoltar: undefined });
+      }
+    }, [fetchDashboardData, route?.params?.abrirMenuAoVoltar])
   );
 
   // =========================
@@ -190,18 +239,35 @@ export default function Dashboard({ navigation }: Props) {
     setEditedNome(pet.nome ?? "");
     setEditedTipo(pet.tipo ?? "Cachorro");
     setEditedSexo(pet.sexo ?? "M");
-    setEditedPeso(pet.peso !== undefined && pet.peso !== null ? String(pet.peso) : "");
+    setEditedPeso(
+      pet.peso !== undefined && pet.peso !== null
+        ? String(pet.peso).replace(".", ",")
+        : ""
+    );
+    setErroPesoPet(null);
     setEditPetModalVisible(true);
   };
 
   const saveEditedPet = async () => {
     if (!selectedPet) return;
+
+    const pesoNormalizado = editedPeso.trim().replace(",", ".");
+    if (pesoNormalizado !== "") {
+      const pesoNum = Number(pesoNormalizado);
+      if (Number.isNaN(pesoNum) || pesoNum < 0) {
+        const msg = "Informe um peso válido (ex: 4,5 ou 4.5).";
+        setErroPesoPet(msg);
+        mostrarFeedback("erro", "Peso inválido", msg);
+        return;
+      }
+    }
+
     try {
       const payload = {
         nome: editedNome,
         tipo: editedTipo,
         sexo: editedSexo,
-        peso: editedPeso !== "" ? Number(editedPeso) : null,
+        peso: pesoNormalizado !== "" ? Number(pesoNormalizado) : null,
       };
       const res = await fetch(`${API_URL}/pets/${selectedPet.id}`, {
         method: "PUT",
@@ -212,9 +278,10 @@ export default function Dashboard({ navigation }: Props) {
       setEditPetModalVisible(false);
       setSelectedPet(null);
       await fetchDashboardData();
+      mostrarFeedback("sucesso", "Sucesso!", "Pet atualizado com sucesso!");
     } catch (error) {
       console.error("Erro ao salvar pet:", error);
-      Alert.alert("Erro", "Não foi possível atualizar o pet.");
+      mostrarFeedback("erro", "Erro", "Não foi possível atualizar o pet.");
     }
   };
 
@@ -248,9 +315,10 @@ export default function Dashboard({ navigation }: Props) {
       setEditVacinaModalVisible(false);
       setSelectedVacina(null);
       await fetchDashboardData();
+      mostrarFeedback("sucesso", "Sucesso!", "Vacina atualizada com sucesso!");
     } catch (error) {
       console.error("Erro ao salvar vacina:", error);
-      Alert.alert("Erro", "Não foi possível atualizar a vacina.");
+      mostrarFeedback("erro", "Erro", "Não foi possível atualizar a vacina.");
     }
   };
 
@@ -266,23 +334,29 @@ export default function Dashboard({ navigation }: Props) {
   const confirmDelete = async () => {
     if (!confirmItem || !confirmType) return;
     try {
+      setExcluindoItem(true);
       const endpoint = confirmType === "pet" ? "pets" : "vacinas";
+      const tipoExcluido = confirmType;
       const id = confirmItem.id;
       const res = await fetch(`${API_URL}/${endpoint}/${id}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Erro ao excluir");
-      setSuccessMessage(
-        confirmType === "pet"
-          ? `Pet "${(confirmItem as Pet).nome}" excluído com sucesso!`
-          : `Vacina "${(confirmItem as Vacina).nome_vacina}" excluída com sucesso!`
-      );
       setConfirmModalVisible(false);
       setConfirmItem(null);
       setConfirmType(null);
       await fetchDashboardData();
-      setTimeout(() => setSuccessMessage(""), 3000);
+      mostrarFeedback(
+        "sucesso",
+        "Sucesso!",
+        tipoExcluido === "pet"
+          ? "Pet excluído com sucesso!"
+          : "Vacina excluída com sucesso!"
+      );
     } catch (error) {
       console.error("Erro ao excluir:", error);
-      Alert.alert("Erro", "Não foi possível excluir.");
+      setConfirmModalVisible(false);
+      mostrarFeedback("erro", "Erro", "Não foi possível excluir.");
+    } finally {
+      setExcluindoItem(false);
     }
   };
 
@@ -374,14 +448,6 @@ export default function Dashboard({ navigation }: Props) {
           </TouchableOpacity>
         </View>
 
-        {/* Mensagem de sucesso */}
-        {successMessage ? (
-          <View style={styles.successBanner}>
-            <Ionicons name="checkmark-circle" size={20} color={COLORS.primary} />
-            <Text style={styles.successBannerText}>{successMessage}</Text>
-          </View>
-        ) : null}
-
         {/* Lista de Pets */}
         <Text style={styles.sectionTitle}>Pets Recentes</Text>
         {loadingPets ? (
@@ -469,130 +535,319 @@ export default function Dashboard({ navigation }: Props) {
       </ScrollView>
 
       {/* ============================================ */}
-      {/* Modal de confirmação */}
-      <Modal visible={confirmModalVisible} transparent animationType="fade">
-        <View style={styles.overlay}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Confirmação</Text>
-            <Text style={styles.modalMessage}>
-              {confirmType === "pet"
-                ? `Deseja excluir o pet "${(confirmItem as Pet)?.nome}"?`
-                : `Deseja excluir a vacina "${(confirmItem as Vacina)?.nome_vacina}"?`}
-            </Text>
-            <View style={styles.modalButtons}>
-              <TouchableOpacity
-                style={[styles.modalButton, styles.modalCancelButton]}
-                onPress={cancelDelete}
-              >
-                <Text style={styles.modalCancelText}>Cancelar</Text>
-              </TouchableOpacity>
+      {/* Modal de confirmação de exclusão */}
+      <ModalFeedback
+        visible={confirmModalVisible}
+        tipo="confirmacao"
+        titulo={confirmType === "pet" ? "Excluir Pet" : "Excluir Vacina"}
+        mensagem={
+          confirmType === "pet"
+            ? "Deseja realmente excluir este pet? Esta ação é irreversível e todas as informações relacionadas a ele, bem como suas vacinas, serão excluídas."
+            : "Deseja realmente excluir esta vacina? Esta ação é irreversível e todas as informações deste registro serão excluídas."
+        }
+        textoBotaoConfirmar="Excluir"
+        carregando={excluindoItem}
+        onConfirmar={confirmDelete}
+        onFechar={cancelDelete}
+      />
 
-              <TouchableOpacity
-                style={[styles.modalButton, styles.modalDangerButton]}
-                onPress={confirmDelete}
-              >
-                <Text style={styles.modalButtonText}>Excluir</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      {/* ============================================ */}
+      {/* Modal de feedback (sucesso / erro) */}
+      <ModalFeedback
+        visible={feedback.visible}
+        tipo={feedback.tipo}
+        titulo={feedback.titulo}
+        mensagem={feedback.mensagem}
+        onFechar={() =>
+          setFeedback((prev) => ({ ...prev, visible: false }))
+        }
+      />
 
       {/* ============================================ */}
       {/* Menu lateral */}
-      <Modal transparent visible={menuVisible} animationType="none">
-        <Pressable style={styles.overlay} onPress={closeMenu} />
-        <Animated.View
-          style={[styles.sideMenu, { transform: [{ translateX: slideAnim }] }]}
+      <MenuLateral
+        visible={menuVisible}
+        slideAnim={slideAnim}
+        onClose={closeMenu}
+        user={user}
+        totalPets={stats.totalPets}
+        onNavigateInicio={closeMenu}
+        onNavigateCadastroPet={() => {
+          closeMenu();
+          navigation.navigate("TelaCadastroPet", { abrirMenuAoVoltar: true });
+        }}
+        onNavigateCadastroVacina={() => {
+          closeMenu();
+          navigation.navigate("TelaCadastroVacinas", {
+            abrirMenuAoVoltar: true,
+          });
+        }}
+        onNavigateConfiguracoes={() => {
+          closeMenu();
+          navigation.navigate("TelaConfiguracao", { abrirMenuAoVoltar: true });
+        }}
+        onOpenSobre={() => {
+          closeMenu();
+          setSobreModalVisible(true);
+        }}
+        onLogout={async () => {
+          closeMenu();
+          await handleLogout();
+        }}
+      />
+
+      {/* ============================================ */}
+      {/* Modal Sobre o SaúPet */}
+      <Modal
+        visible={sobreModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSobreModalVisible(false)}
+      >
+        <Pressable
+          style={styles.overlay}
+          onPress={() => setSobreModalVisible(false)}
         >
-          <Text style={styles.menuTitle}>SaúPet</Text>
-          <View style={styles.menuDivider} />
-
-          <TouchableOpacity
-            style={styles.menuItem}
-            onPress={() => {
-              closeMenu();
-              navigation.navigate("TelaConfiguracao");
-            }}
+          <Pressable
+            style={styles.sobreCard}
+            onPress={(e) => e.stopPropagation()}
           >
-            <Ionicons name="settings-outline" size={22} color={COLORS.textPrimary} />
-            <Text style={styles.menuItemText}>Configurações</Text>
-          </TouchableOpacity>
+            <View style={styles.sobreHeader}>
+              <View style={styles.sobreBadge}>
+                <Ionicons name="paw" size={26} color={COLORS.primary} />
+              </View>
+              <Text style={styles.sobreTitle}>SaúPet</Text>
+              <View style={styles.sobreVersionBadge}>
+                <Text style={styles.sobreVersionText}>v1.0.0</Text>
+              </View>
+            </View>
 
-          <TouchableOpacity
-            style={styles.menuItem}
-            onPress={async () => {
-              closeMenu();
-              await handleLogout();
-            }}
-          >
-            <Ionicons name="log-out-outline" size={22} color={COLORS.danger} />
-            <Text style={[styles.menuItemText, { color: COLORS.danger }]}>Sair</Text>
-          </TouchableOpacity>
-        </Animated.View>
+            <Text style={styles.sobreDesc}>
+              Aplicativo desenvolvido com propósito educacional para auxiliar
+              tutores no gerenciamento da saúde, cadastro e carteira vacinal de
+              seus pets de forma prática e organizada.
+            </Text>
+
+            <View style={styles.sobreCreditsBox}>
+              <Ionicons
+                name="heart-outline"
+                size={16}
+                color={COLORS.primary}
+              />
+              <Text style={styles.sobreCreditsText}>
+                Desenvolvido para a comunidade SaúPet • Projeto Educacional
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              style={styles.sobreCloseBtn}
+              onPress={() => setSobreModalVisible(false)}
+            >
+              <Text style={styles.sobreCloseText}>Fechar</Text>
+            </TouchableOpacity>
+          </Pressable>
+        </Pressable>
       </Modal>
 
       {/* ============================================ */}
       {/* Modal de edição Pet */}
-      <Modal visible={editPetModalVisible} transparent animationType="fade">
-        <View style={styles.overlay}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Editar Pet</Text>
+      <Modal
+        visible={editPetModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setEditPetModalVisible(false)}
+      >
+        <Pressable
+          style={styles.overlay}
+          onPress={() => setEditPetModalVisible(false)}
+        >
+          <Pressable
+            style={styles.petModalCard}
+            onPress={(e) => e.stopPropagation()}
+          >
+            {/* Cabeçalho */}
+            <View style={styles.petModalHeader}>
+              <View style={styles.petModalHeaderLeft}>
+                <View style={styles.petModalBadge}>
+                  <Ionicons
+                    name="paw-outline"
+                    size={22}
+                    color={COLORS.primary}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.petModalTitle}>Editar Pet</Text>
+                  <Text style={styles.petModalSubtitle}>
+                    Atualize as informações do seu pet
+                  </Text>
+                </View>
+              </View>
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={() => setEditPetModalVisible(false)}
+                style={styles.petModalCloseBtn}
+              >
+                <Ionicons
+                  name="close"
+                  size={20}
+                  color={COLORS.textSecondary}
+                />
+              </TouchableOpacity>
+            </View>
 
+            <View style={styles.petModalDivider} />
+
+            {/* Nome do pet */}
+            <Text style={styles.petFieldLabel}>Nome do pet</Text>
             <TextInput
-              placeholder="Nome"
+              placeholder="Ex: Rex"
+              placeholderTextColor={COLORS.textSecondary}
               value={editedNome}
               onChangeText={setEditedNome}
-              style={styles.input}
+              onFocus={() => setPetInputFocus("nome")}
+              onBlur={() => setPetInputFocus(null)}
+              style={[
+                styles.petTextInput,
+                petInputFocus === "nome" && styles.petInputFocused,
+                Platform.OS === "web" &&
+                  ({ outlineStyle: "none" } as Record<string, unknown>),
+              ]}
             />
 
-            <View style={styles.pickerWrapper}>
-              <Picker
-                selectedValue={editedTipo}
-                onValueChange={(v) => setEditedTipo(v)}
-                style={styles.picker}
-              >
-                <Picker.Item label="Cachorro" value="Cachorro" />
-                <Picker.Item label="Gato" value="Gato" />
-              </Picker>
+            {/* Espécie */}
+            <Text style={styles.petFieldLabel}>Espécie</Text>
+            <View style={styles.segmentedRow}>
+              {[
+                { label: "Cachorro", value: "Cachorro", icon: "paw-outline" as const },
+                { label: "Gato", value: "Gato", icon: "logo-octocat" as const },
+              ].map((item) => {
+                const selecionado = editedTipo === item.value;
+                return (
+                  <TouchableOpacity
+                    key={item.value}
+                    activeOpacity={0.8}
+                    onPress={() => setEditedTipo(item.value)}
+                    style={[
+                      styles.segmentedBtn,
+                      selecionado && styles.segmentedBtnSelected,
+                    ]}
+                  >
+                    <Ionicons
+                      name={item.icon}
+                      size={18}
+                      color={selecionado ? COLORS.primary : COLORS.textSecondary}
+                    />
+                    <Text
+                      style={[
+                        styles.segmentedText,
+                        selecionado && styles.segmentedTextSelected,
+                      ]}
+                    >
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
 
-            <View style={styles.pickerWrapper}>
-              <Picker
-                selectedValue={editedSexo}
-                onValueChange={(v) => setEditedSexo(v)}
-                style={styles.picker}
-              >
-                <Picker.Item label="Macho" value="M" />
-                <Picker.Item label="Fêmea" value="F" />
-              </Picker>
+            {/* Sexo */}
+            <Text style={styles.petFieldLabel}>Sexo</Text>
+            <View style={styles.segmentedRow}>
+              {[
+                { label: "Macho", value: "M", icon: "male-outline" as const },
+                { label: "Fêmea", value: "F", icon: "female-outline" as const },
+              ].map((item) => {
+                const selecionado = editedSexo === item.value;
+                return (
+                  <TouchableOpacity
+                    key={item.value}
+                    activeOpacity={0.8}
+                    onPress={() => setEditedSexo(item.value)}
+                    style={[
+                      styles.segmentedBtn,
+                      selecionado && styles.segmentedBtnSelected,
+                    ]}
+                  >
+                    <Ionicons
+                      name={item.icon}
+                      size={18}
+                      color={selecionado ? COLORS.primary : COLORS.textSecondary}
+                    />
+                    <Text
+                      style={[
+                        styles.segmentedText,
+                        selecionado && styles.segmentedTextSelected,
+                      ]}
+                    >
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
 
-            <TextInput
-              placeholder="Peso (kg)"
-              keyboardType="numeric"
-              value={editedPeso}
-              onChangeText={setEditedPeso}
-              style={styles.input}
-            />
+            {/* Peso */}
+            <View style={styles.petFieldHeader}>
+              <Text style={[styles.petFieldLabel, { marginBottom: 0 }]}>
+                Peso
+              </Text>
+              <Text style={styles.petFieldHint}>
+                Use vírgula ou ponto para decimais
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.pesoWrapper,
+                petInputFocus === "peso" && styles.petInputFocused,
+                Boolean(erroPesoPet) && styles.petInputError,
+                Boolean(erroPesoPet) && { marginBottom: 6 },
+              ]}
+            >
+              <TextInput
+                placeholder="Ex: 4,5"
+                placeholderTextColor={COLORS.textSecondary}
+                keyboardType="decimal-pad"
+                value={editedPeso}
+                onChangeText={(texto) => {
+                  setEditedPeso(filtrarPesoDecimal(texto));
+                  if (erroPesoPet) setErroPesoPet(null);
+                }}
+                onFocus={() => setPetInputFocus("peso")}
+                onBlur={() => setPetInputFocus(null)}
+                style={[
+                  styles.pesoInput,
+                  Platform.OS === "web" &&
+                    ({ outlineStyle: "none" } as Record<string, unknown>),
+                ]}
+              />
+              <Text style={styles.pesoSuffix}>kg</Text>
+            </View>
+            {erroPesoPet && (
+              <Text style={styles.petFieldError}>{erroPesoPet}</Text>
+            )}
 
-            <View style={styles.modalButtons}>
+            {/* Ações */}
+            <View style={styles.petModalActions}>
               <TouchableOpacity
-                style={[styles.modalButton, styles.modalCancelButton]}
+                activeOpacity={0.8}
+                style={[styles.petActionBtn, styles.petCancelBtn]}
                 onPress={() => setEditPetModalVisible(false)}
               >
-                <Text style={styles.modalCancelText}>Cancelar</Text>
+                <Text style={styles.petCancelText}>Cancelar</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.modalButton, styles.modalPrimaryButton]}
+                activeOpacity={0.8}
+                style={[styles.petActionBtn, styles.petSaveBtn]}
                 onPress={saveEditedPet}
               >
-                <Text style={styles.modalButtonText}>Salvar</Text>
+                <Ionicons name="checkmark" size={18} color={COLORS.surface} />
+                <Text style={styles.petSaveText}>Salvar</Text>
               </TouchableOpacity>
             </View>
-          </View>
-        </View>
+          </Pressable>
+        </Pressable>
       </Modal>
 
       {/* ============================================ */}
@@ -919,51 +1174,270 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.bg,
     color: COLORS.textPrimary,
   },
-  pickerWrapper: {
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 10,
-    marginBottom: 10,
-    backgroundColor: COLORS.bg,
-    overflow: "hidden",
-  },
-  picker: {
-    color: COLORS.textPrimary,
-  },
-  sideMenu: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    width: 280,
+  petModalCard: {
     backgroundColor: COLORS.surface,
-    padding: 24,
+    padding: 22,
+    borderRadius: 20,
+    width: "92%",
+    maxWidth: 420,
     shadowColor: "#000",
-    shadowOffset: { width: 2, height: 0 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.16,
+    shadowRadius: 20,
+    elevation: 10,
   },
-  menuTitle: {
-    fontWeight: "700",
-    fontSize: 22,
-    color: COLORS.primary,
-    marginBottom: 16,
-  },
-  menuDivider: {
-    height: 1,
-    backgroundColor: COLORS.border,
-    marginBottom: 16,
-  },
-  menuItem: {
+  petModalHeader: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 12,
+    justifyContent: "space-between",
+    gap: 12,
   },
-  menuItemText: {
-    fontSize: 16,
-    fontWeight: "500",
+  petModalHeaderLeft: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  petModalBadge: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: COLORS.primaryLight,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  petModalTitle: {
+    fontSize: 18,
+    fontWeight: "700",
     color: COLORS.textPrimary,
-    marginLeft: 12,
+  },
+  petModalSubtitle: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
+  petModalCloseBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  petModalDivider: {
+    height: 1,
+    backgroundColor: COLORS.border,
+    marginVertical: 14,
+  },
+  petFieldLabel: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: COLORS.textPrimary,
+    marginBottom: 6,
+  },
+  petFieldHeader: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    gap: 8,
+    marginBottom: 6,
+  },
+  petFieldHint: {
+    fontSize: 11,
+    color: COLORS.textSecondary,
+  },
+  petInputError: {
+    borderColor: COLORS.danger,
+    backgroundColor: COLORS.dangerLight,
+  },
+  petFieldError: {
+    fontSize: 12,
+    color: COLORS.danger,
+    fontWeight: "500",
+    marginBottom: 14,
+  },
+  petTextInput: {
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    fontSize: 15,
+    marginBottom: 14,
+    backgroundColor: COLORS.bg,
+    color: COLORS.textPrimary,
+  },
+  petInputFocused: {
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.surface,
+  },
+  segmentedRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 14,
+  },
+  segmentedBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 11,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.bg,
+  },
+  segmentedBtnSelected: {
+    backgroundColor: COLORS.primaryLight,
+    borderColor: COLORS.primary,
+  },
+  segmentedText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: COLORS.textSecondary,
+  },
+  segmentedTextSelected: {
+    color: COLORS.primary,
+    fontWeight: "700",
+  },
+  pesoWrapper: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    backgroundColor: COLORS.bg,
+    paddingHorizontal: 14,
+    marginBottom: 18,
+  },
+  pesoInput: {
+    flex: 1,
+    paddingVertical: 11,
+    fontSize: 15,
+    color: COLORS.textPrimary,
+  },
+  pesoSuffix: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: COLORS.textSecondary,
+    marginLeft: 8,
+  },
+  petModalActions: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 4,
+  },
+  petActionBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
+  petCancelBtn: {
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  petSaveBtn: {
+    backgroundColor: COLORS.primary,
+  },
+  petCancelText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: COLORS.textPrimary,
+  },
+  petSaveText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: COLORS.surface,
+  },
+  sobreCard: {
+    backgroundColor: COLORS.surface,
+    padding: 24,
+    borderRadius: 20,
+    width: "90%",
+    maxWidth: 380,
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.16,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+  sobreHeader: {
+    alignItems: "center",
+    marginBottom: 14,
+  },
+  sobreBadge: {
+    width: 54,
+    height: 54,
+    borderRadius: 16,
+    backgroundColor: COLORS.primaryLight,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 10,
+  },
+  sobreTitle: {
+    fontSize: 22,
+    fontWeight: "800",
+    color: COLORS.textPrimary,
+  },
+  sobreVersionBadge: {
+    marginTop: 6,
+    backgroundColor: COLORS.primaryLight,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 12,
+  },
+  sobreVersionText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: COLORS.primary,
+  },
+  sobreDesc: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+    textAlign: "center",
+    lineHeight: 20,
+    marginBottom: 16,
+  },
+  sobreCreditsBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 18,
+    width: "100%",
+    justifyContent: "center",
+  },
+  sobreCreditsText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: COLORS.textPrimary,
+    flexShrink: 1,
+    textAlign: "center",
+  },
+  sobreCloseBtn: {
+    width: "100%",
+    backgroundColor: COLORS.primary,
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: "center",
+  },
+  sobreCloseText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: COLORS.surface,
   },
 });

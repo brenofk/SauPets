@@ -6,20 +6,38 @@ import {
   TouchableOpacity,
   StyleSheet,
   Platform,
-  Alert,
   ScrollView,
   KeyboardAvoidingView,
   ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { RootStackParamList } from "../../routes/AppRoutes";
 import { AuthContext } from "../../contexts/AuthContext";
 import { API_URL } from "../../config/config";
 import { COLORS } from "../../estilos/cores";
+import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+type CadastroPetRouteProp = RouteProp<RootStackParamList, "TelaCadastroPet">;
 
 const TelaCadastroPet = () => {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp>();
+  const route = useRoute<CadastroPetRouteProp>();
   const { user } = useContext(AuthContext);
+
+  const handleVoltar = () => {
+    if (route.params?.abrirMenuAoVoltar) {
+      navigation.navigate("Dashboard", { abrirMenuAoVoltar: true });
+      return;
+    }
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      navigation.navigate("Dashboard");
+    }
+  };
 
   // Campos do Pet
   const [nomePet, setNomePet] = useState("");
@@ -32,13 +50,41 @@ const TelaCadastroPet = () => {
   const [erroNome, setErroNome] = useState(false);
   const [erroTipo, setErroTipo] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    visible: boolean;
+    tipo: TipoFeedback;
+    titulo: string;
+    mensagem: string;
+    voltarAoFechar?: boolean;
+  }>({
+    visible: false,
+    tipo: "sucesso",
+    titulo: "",
+    mensagem: "",
+  });
 
-  const mostrarAlerta = (titulo: string, mensagem: string) => {
-    if (Platform.OS === "web") {
-      window.alert(`${titulo}\n\n${mensagem}`);
-    } else {
-      Alert.alert(titulo, mensagem);
-    }
+  const mostrarFeedback = (
+    tipo: TipoFeedback,
+    titulo: string,
+    mensagem: string,
+    voltarAoFechar = false
+  ) => {
+    setFeedback({ visible: true, tipo, titulo, mensagem, voltarAoFechar });
+  };
+
+  const filtrarPesoDecimal = (texto: string): string => {
+    const limpo = texto.replace(/[^0-9.,]/g, "");
+    let encontrouSeparador = false;
+    return limpo
+      .split("")
+      .filter((char) => {
+        if (char === "," || char === ".") {
+          if (encontrouSeparador) return false;
+          encontrouSeparador = true;
+        }
+        return true;
+      })
+      .join("");
   };
 
   const handleCadastro = async () => {
@@ -49,7 +95,8 @@ const TelaCadastroPet = () => {
     setErroTipo(tipoVazio);
 
     if (nomeVazio || tipoVazio) {
-      mostrarAlerta(
+      mostrarFeedback(
+        "erro",
         "Campos obrigatórios",
         "Por favor, preencha o nome e escolha o tipo do pet."
       );
@@ -57,18 +104,28 @@ const TelaCadastroPet = () => {
     }
 
     if (!user) {
-      mostrarAlerta("Erro", "Usuário não logado.");
+      mostrarFeedback("erro", "Erro", "Usuário não logado.");
       return;
     }
 
-    const pesoFormatado = peso.trim().replace(",", ".");
-    const pesoNumero = pesoFormatado ? parseFloat(pesoFormatado) : null;
+    const pesoNormalizado = peso.trim().replace(",", ".");
+    if (pesoNormalizado !== "") {
+      const pesoNum = Number(pesoNormalizado);
+      if (Number.isNaN(pesoNum) || pesoNum < 0) {
+        mostrarFeedback(
+          "erro",
+          "Peso inválido",
+          "Informe um peso válido (ex: 4,5 ou 4.5)."
+        );
+        return;
+      }
+    }
 
     const novoPet = {
       nome: nomePet.trim(),
       tipo: tipoAnimal,
       sexo: sexo || null,
-      peso: pesoNumero !== null && !isNaN(pesoNumero) ? pesoNumero : null,
+      peso: pesoNormalizado !== "" ? Number(pesoNormalizado) : null,
       foto_url: fotoUrl.trim() || null,
       usuarioId: user.id,
     };
@@ -83,7 +140,6 @@ const TelaCadastroPet = () => {
 
       if (!response.ok) throw new Error("Erro ao cadastrar pet");
 
-      mostrarAlerta("Sucesso", "Pet cadastrado com sucesso!");
       setNomePet("");
       setTipoAnimal("");
       setSexo("");
@@ -92,10 +148,15 @@ const TelaCadastroPet = () => {
       setErroNome(false);
       setErroTipo(false);
 
-      navigation.goBack();
+      mostrarFeedback(
+        "sucesso",
+        "Sucesso!",
+        "Pet cadastrado com sucesso!",
+        true
+      );
     } catch (error) {
       console.error(error);
-      mostrarAlerta("Erro", "Não foi possível cadastrar o pet.");
+      mostrarFeedback("erro", "Erro", "Não foi possível cadastrar o pet.");
     } finally {
       setLoading(false);
     }
@@ -115,7 +176,7 @@ const TelaCadastroPet = () => {
         <View style={styles.header}>
           <TouchableOpacity
             style={styles.backButton}
-            onPress={() => navigation.goBack()}
+            onPress={handleVoltar}
           >
             <Ionicons name="arrow-back" size={22} color={COLORS.textPrimary} />
           </TouchableOpacity>
@@ -224,15 +285,15 @@ const TelaCadastroPet = () => {
 
           {/* Peso */}
           <Text style={styles.label}>
-            Peso (kg) <Text style={styles.optional}>(opcional)</Text>
+            Peso (kg) <Text style={styles.optional}>(opcional — use vírgula ou ponto)</Text>
           </Text>
           <TextInput
-            placeholder="Ex: 5.2"
+            placeholder="Ex: 4,5"
             placeholderTextColor={COLORS.textSecondary}
             style={styles.input}
             keyboardType="decimal-pad"
             value={peso}
-            onChangeText={setPeso}
+            onChangeText={(texto) => setPeso(filtrarPesoDecimal(texto))}
           />
 
           {/* URL da foto */}
@@ -265,6 +326,24 @@ const TelaCadastroPet = () => {
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      <ModalFeedback
+        visible={feedback.visible}
+        tipo={feedback.tipo}
+        titulo={feedback.titulo}
+        mensagem={feedback.mensagem}
+        onFechar={() => {
+          const deveVoltar = feedback.voltarAoFechar;
+          setFeedback((prev) => ({ ...prev, visible: false }));
+          if (deveVoltar) {
+            if (navigation.canGoBack()) {
+              navigation.goBack();
+            } else {
+              navigation.navigate("Dashboard");
+            }
+          }
+        }}
+      />
     </KeyboardAvoidingView>
   );
 };

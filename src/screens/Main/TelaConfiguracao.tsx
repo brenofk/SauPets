@@ -5,30 +5,49 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
-  Platform,
-  Alert,
   ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../../routes/AppRoutes";
 import { AuthContext } from "../../contexts/AuthContext";
 import { API_URL } from "../../config/config";
 import { COLORS } from "../../estilos/cores";
+import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+type ConfigRouteProp = RouteProp<RootStackParamList, "TelaConfiguracao">;
 
 export default function TelaConfiguracao() {
   const navigation = useNavigation<NavigationProp>();
+  const route = useRoute<ConfigRouteProp>();
   const { user, signOut } = useContext(AuthContext);
   const [excluindo, setExcluindo] = useState(false);
+  const [confirmarExclusaoVisible, setConfirmarExclusaoVisible] =
+    useState(false);
+  const [feedback, setFeedback] = useState<{
+    visible: boolean;
+    tipo: TipoFeedback;
+    titulo: string;
+    mensagem: string;
+    sairAoFechar?: boolean;
+  }>({
+    visible: false,
+    tipo: "sucesso",
+    titulo: "",
+    mensagem: "",
+  });
 
-  const mostrarAlerta = (titulo: string, mensagem: string) => {
-    if (Platform.OS === "web") {
-      window.alert(`${titulo}\n\n${mensagem}`);
+  const handleVoltar = () => {
+    if (route.params?.abrirMenuAoVoltar) {
+      navigation.navigate("Dashboard", { abrirMenuAoVoltar: true });
+      return;
+    }
+    if (navigation.canGoBack()) {
+      navigation.goBack();
     } else {
-      Alert.alert(titulo, mensagem);
+      navigation.navigate("Dashboard");
     }
   };
 
@@ -36,25 +55,11 @@ export default function TelaConfiguracao() {
     navigation.navigate("TelaAlterarInfoUser");
   };
 
-  const handleExcluirConta = async () => {
-    const confirmed =
-      Platform.OS === "web"
-        ? window.confirm(
-            "Tem certeza que deseja excluir sua conta? Esta ação não poderá ser desfeita."
-          )
-        : await new Promise<boolean>((resolve) => {
-            Alert.alert(
-              "Excluir conta",
-              "Tem certeza que deseja excluir sua conta? Esta ação não poderá ser desfeita.",
-              [
-                { text: "Cancelar", style: "cancel", onPress: () => resolve(false) },
-                { text: "Excluir", style: "destructive", onPress: () => resolve(true) },
-              ]
-            );
-          });
+  const handleExcluirConta = () => {
+    setConfirmarExclusaoVisible(true);
+  };
 
-    if (!confirmed) return;
-
+  const confirmarExclusaoConta = async () => {
     try {
       if (!user?.id) return;
       setExcluindo(true);
@@ -64,17 +69,34 @@ export default function TelaConfiguracao() {
       });
 
       if (response.ok) {
-        await signOut();
-        mostrarAlerta("Conta excluída", "Sua conta foi excluída com sucesso.");
-        return;
+        setConfirmarExclusaoVisible(false);
+        setFeedback({
+          visible: true,
+          tipo: "sucesso",
+          titulo: "Sucesso!",
+          mensagem: "Usuário excluído com sucesso!",
+          sairAoFechar: true,
+        });
       } else {
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
         const msg = data.error || "Não foi possível excluir a conta.";
-        mostrarAlerta("Erro", msg);
+        setConfirmarExclusaoVisible(false);
+        setFeedback({
+          visible: true,
+          tipo: "erro",
+          titulo: "Erro",
+          mensagem: msg,
+        });
       }
     } catch (error) {
       console.error(error);
-      mostrarAlerta("Erro", "Erro ao excluir a conta.");
+      setConfirmarExclusaoVisible(false);
+      setFeedback({
+        visible: true,
+        tipo: "erro",
+        titulo: "Erro",
+        mensagem: "Erro ao excluir a conta.",
+      });
     } finally {
       setExcluindo(false);
     }
@@ -90,7 +112,7 @@ export default function TelaConfiguracao() {
         <View style={styles.headerContainer}>
           <TouchableOpacity
             style={styles.backIconButton}
-            onPress={() => navigation.navigate("Dashboard")}
+            onPress={handleVoltar}
           >
             <Ionicons name="arrow-back" size={22} color={COLORS.textPrimary} />
           </TouchableOpacity>
@@ -163,6 +185,31 @@ export default function TelaConfiguracao() {
           <Text style={styles.secondaryButtonText}>Voltar ao Início</Text>
         </TouchableOpacity>
       </ScrollView>
+
+      <ModalFeedback
+        visible={confirmarExclusaoVisible}
+        tipo="confirmacao"
+        titulo="Excluir Conta"
+        mensagem="Deseja realmente excluir sua conta? Esta ação é irreversível e todas as informações do usuário, seus pets e vacinas serão excluídas."
+        textoBotaoConfirmar="Excluir"
+        carregando={excluindo}
+        onConfirmar={confirmarExclusaoConta}
+        onFechar={() => setConfirmarExclusaoVisible(false)}
+      />
+
+      <ModalFeedback
+        visible={feedback.visible}
+        tipo={feedback.tipo}
+        titulo={feedback.titulo}
+        mensagem={feedback.mensagem}
+        onFechar={async () => {
+          const deveSair = feedback.sairAoFechar;
+          setFeedback((prev) => ({ ...prev, visible: false }));
+          if (deveSair) {
+            await signOut();
+          }
+        }}
+      />
     </View>
   );
 }

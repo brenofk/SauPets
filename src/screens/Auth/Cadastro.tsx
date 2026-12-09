@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { API_URL } from "../../config/config";
+import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
 
 const CORES_FORCA = {
   fraca: "#D32F2F",
@@ -62,6 +63,18 @@ export default function Cadastro({ navigation }: any) {
   const [erro, setErro] = useState(false);
   const [mensagemErro, setMensagemErro] = useState("");
   const [loading, setLoading] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    visible: boolean;
+    tipo: TipoFeedback;
+    titulo: string;
+    mensagem: string;
+    navegarLogin?: boolean;
+  }>({
+    visible: false,
+    tipo: "sucesso",
+    titulo: "",
+    mensagem: "",
+  });
 
   const analiseSenha = avaliarForcaSenha(senha);
 
@@ -96,15 +109,20 @@ export default function Cadastro({ navigation }: any) {
       });
 
       if (response.ok) {
-        const data = await response.json();
-        alert(`🎉 Usuário cadastrado com sucesso! ID: ${data.id}`);
+        await response.json();
         setNome("");
         setCpf("");
         setEmail("");
         setTelefone("");
         setSenha("");
         setConfirmarSenha("");
-        navigation.navigate("Login");
+        setFeedback({
+          visible: true,
+          tipo: "sucesso",
+          titulo: "Sucesso!",
+          mensagem: "Usuário cadastrado com sucesso!",
+          navegarLogin: true,
+        });
       } else {
         const errorData = await response.json();
         setErro(true);
@@ -112,7 +130,12 @@ export default function Cadastro({ navigation }: any) {
       }
     } catch (error) {
       console.error(error);
-      alert("⚠️ Erro de conexão com o servidor.");
+      setFeedback({
+        visible: true,
+        tipo: "erro",
+        titulo: "Erro de conexão",
+        mensagem: "Não foi possível conectar ao servidor.",
+      });
     } finally {
       setLoading(false);
     }
@@ -243,6 +266,20 @@ export default function Cadastro({ navigation }: any) {
           </Text>
         </View>
       </ScrollView>
+
+      <ModalFeedback
+        visible={feedback.visible}
+        tipo={feedback.tipo}
+        titulo={feedback.titulo}
+        mensagem={feedback.mensagem}
+        onFechar={() => {
+          const deveNavegar = feedback.navegarLogin;
+          setFeedback((prev) => ({ ...prev, visible: false }));
+          if (deveNavegar) {
+            navigation.navigate("Login");
+          }
+        }}
+      />
     </KeyboardAvoidingView>
   );
 }

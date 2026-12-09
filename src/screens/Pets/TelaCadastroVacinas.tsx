@@ -7,18 +7,19 @@ import {
   StyleSheet,
   ActivityIndicator,
   Platform,
-  Alert,
   ScrollView,
   KeyboardAvoidingView,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Picker } from "@react-native-picker/picker";
 import { StackNavigationProp } from "@react-navigation/stack";
+import { RouteProp } from "@react-navigation/native";
 import { RootStackParamList } from "../../../types";
 import { AuthContext } from "../../contexts/AuthContext";
 import { API_URL } from "../../config/config";
 import { COLORS } from "../../estilos/cores";
 import { SeletorData } from "../../components/SeletorData";
+import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
 
 type VacinasScreenNavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -27,6 +28,7 @@ type VacinasScreenNavigationProp = StackNavigationProp<
 
 type Props = {
   navigation: VacinasScreenNavigationProp;
+  route?: RouteProp<RootStackParamList, "TelaCadastroVacinas">;
 };
 
 type PetItem = {
@@ -35,7 +37,18 @@ type PetItem = {
   tipo?: string;
 };
 
-export default function TelaCadastroVacinas({ navigation }: Props) {
+export default function TelaCadastroVacinas({ navigation, route }: Props) {
+  const handleVoltar = () => {
+    if (route?.params?.abrirMenuAoVoltar) {
+      navigation.navigate("Dashboard", { abrirMenuAoVoltar: true });
+      return;
+    }
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      navigation.navigate("Dashboard");
+    }
+  };
   const { user } = useContext(AuthContext);
   const [pets, setPets] = useState<PetItem[]>([]);
   const [selectedPetId, setSelectedPetId] = useState<string>("");
@@ -50,13 +63,26 @@ export default function TelaCadastroVacinas({ navigation }: Props) {
     vacina?: string;
     data?: string;
   }>({});
+  const [feedback, setFeedback] = useState<{
+    visible: boolean;
+    tipo: TipoFeedback;
+    titulo: string;
+    mensagem: string;
+    voltarAoFechar?: boolean;
+  }>({
+    visible: false,
+    tipo: "sucesso",
+    titulo: "",
+    mensagem: "",
+  });
 
-  const mostrarAlerta = (titulo: string, mensagem: string) => {
-    if (Platform.OS === "web") {
-      window.alert(`${titulo}\n\n${mensagem}`);
-    } else {
-      Alert.alert(titulo, mensagem);
-    }
+  const mostrarFeedback = (
+    tipo: TipoFeedback,
+    titulo: string,
+    mensagem: string,
+    voltarAoFechar = false
+  ) => {
+    setFeedback({ visible: true, tipo, titulo, mensagem, voltarAoFechar });
   };
 
   // Buscar pets do usuário logado
@@ -73,7 +99,7 @@ export default function TelaCadastroVacinas({ navigation }: Props) {
         setPets(Array.isArray(data) ? data : []);
       } catch (error) {
         console.error("Erro ao buscar pets:", error);
-        mostrarAlerta("Erro", "Não foi possível carregar os pets.");
+        mostrarFeedback("erro", "Erro", "Não foi possível carregar os pets.");
       } finally {
         setCarregandoPets(false);
       }
@@ -125,14 +151,6 @@ export default function TelaCadastroVacinas({ navigation }: Props) {
         throw new Error(data.error || data.message || "Erro ao cadastrar vacina");
       }
 
-      const petNome =
-        pets.find((p) => p.id === Number(selectedPetId))?.nome || "Pet";
-
-      mostrarAlerta(
-        "Sucesso",
-        `Vacina cadastrada com sucesso para ${petNome}!`
-      );
-
       setSelectedPetId("");
       setVacina("");
       setDataAplicacao("");
@@ -140,10 +158,16 @@ export default function TelaCadastroVacinas({ navigation }: Props) {
       setVeterinario("");
       setErros({});
 
-      navigation.goBack();
+      mostrarFeedback(
+        "sucesso",
+        "Sucesso!",
+        "Vacina criada com sucesso!",
+        true
+      );
     } catch (error) {
       console.error("Erro ao salvar vacina:", error);
-      mostrarAlerta(
+      mostrarFeedback(
+        "erro",
         "Erro",
         "Não foi possível cadastrar a vacina. Verifique a conexão com o servidor."
       );
@@ -166,7 +190,7 @@ export default function TelaCadastroVacinas({ navigation }: Props) {
         <View style={styles.header}>
           <TouchableOpacity
             style={styles.backButton}
-            onPress={() => navigation.goBack()}
+            onPress={handleVoltar}
           >
             <Ionicons name="arrow-back" size={22} color={COLORS.textPrimary} />
           </TouchableOpacity>
@@ -334,6 +358,24 @@ export default function TelaCadastroVacinas({ navigation }: Props) {
           )}
         </View>
       </ScrollView>
+
+      <ModalFeedback
+        visible={feedback.visible}
+        tipo={feedback.tipo}
+        titulo={feedback.titulo}
+        mensagem={feedback.mensagem}
+        onFechar={() => {
+          const deveVoltar = feedback.voltarAoFechar;
+          setFeedback((prev) => ({ ...prev, visible: false }));
+          if (deveVoltar) {
+            if (navigation.canGoBack()) {
+              navigation.goBack();
+            } else {
+              navigation.navigate("Dashboard");
+            }
+          }
+        }}
+      />
     </KeyboardAvoidingView>
   );
 }

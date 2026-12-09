@@ -16,11 +16,11 @@ import TelaCadastroVacinas from "../screens/Pets/TelaCadastroVacinas";
 export type RootStackParamList = {
   Login: undefined;
   Cadastro: undefined;
-  Dashboard: undefined;
-  TelaConfiguracao: undefined;
-  TelaAlterarInfoUser: undefined;
-  TelaCadastroPet: undefined;
-  TelaCadastroVacinas: undefined;
+  Dashboard: { abrirMenuAoVoltar?: boolean } | undefined;
+  TelaConfiguracao: { abrirMenuAoVoltar?: boolean } | undefined;
+  TelaAlterarInfoUser: { abrirMenuAoVoltar?: boolean } | undefined;
+  TelaCadastroPet: { abrirMenuAoVoltar?: boolean } | undefined;
+  TelaCadastroVacinas: { abrirMenuAoVoltar?: boolean } | undefined;
   InfoPet: { petId: string };
 };
 
