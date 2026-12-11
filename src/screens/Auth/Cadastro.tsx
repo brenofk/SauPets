@@ -10,14 +10,27 @@ import {
   ScrollView,
   ActivityIndicator,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, Feather } from "@expo/vector-icons";
 import { API_URL } from "../../config/config";
+import { COLORS } from "../../estilos/cores";
 import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
 
 const CORES_FORCA = {
-  fraca: "#D32F2F",
-  media: "#F57C00",
-  forte: "#2E7D32",
+  fraca: COLORS.danger,
+  media: COLORS.warning,
+  forte: COLORS.primary,
+};
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+const formatarTelefoneDdi = (valor: string): string => {
+  const digitos = valor.replace(/\D/g, "").slice(0, 13);
+  if (digitos.length === 0) return "";
+  if (digitos.length <= 2) return digitos;
+  if (digitos.length <= 4) {
+    return `(${digitos.slice(0, 2)}) ${digitos.slice(2)}`;
+  }
+  return `(${digitos.slice(0, 2)}) ${digitos.slice(2, 4)} ${digitos.slice(4)}`;
 };
 
 function avaliarForcaSenha(senha: string) {
@@ -61,6 +74,7 @@ export default function Cadastro({ navigation }: any) {
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const [mostrarConfirmarSenha, setMostrarConfirmarSenha] = useState(false);
   const [erro, setErro] = useState(false);
+  const [erroEmail, setErroEmail] = useState("");
   const [mensagemErro, setMensagemErro] = useState("");
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<{
@@ -80,11 +94,21 @@ export default function Cadastro({ navigation }: any) {
 
   const handleCadastro = async () => {
     setErro(false);
+    setErroEmail("");
     setMensagemErro("");
 
-    if (!nome || !cpf || !email || !telefone || !senha || !confirmarSenha) {
+    const telefoneNumerico = telefone.replace(/\D/g, "");
+
+    if (!nome.trim() || !cpf.trim() || !email.trim() || !telefoneNumerico || !senha || !confirmarSenha) {
       setErro(true);
       setMensagemErro("Todos os campos são obrigatórios.");
+      return;
+    }
+
+    if (!EMAIL_REGEX.test(email.trim())) {
+      setErro(true);
+      setErroEmail("Email inválido");
+      setMensagemErro("Email inválido");
       return;
     }
 
@@ -105,7 +129,13 @@ export default function Cadastro({ navigation }: any) {
       const response = await fetch(`${API_URL}/usuarios`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nome, cpf, email, telefone, senha }),
+        body: JSON.stringify({
+          nome: nome.trim(),
+          cpf: cpf.trim(),
+          email: email.trim(),
+          telefone: telefoneNumerico,
+          senha,
+        }),
       });
 
       if (response.ok) {
@@ -141,58 +171,90 @@ export default function Cadastro({ navigation }: any) {
     }
   };
 
-  const estiloInput = (campo: string) => {
-    if (!erro) return styles.input;
-    if (!campo) return { ...styles.input, borderColor: CORES_FORCA.fraca };
+  const estiloInput = (campo: string, temErroEspecifico = false) => {
+    if (temErroEspecifico || (erro && !campo.trim())) {
+      return {
+        ...styles.input,
+        borderColor: COLORS.danger,
+        backgroundColor: COLORS.dangerLight,
+      };
+    }
     return styles.input;
   };
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: "#f9fdf9" }}
+      style={styles.screen}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <ScrollView contentContainerStyle={styles.scrollContainer} keyboardShouldPersistTaps="handled">
-        <View style={styles.container}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContainer}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.logoContainer}>
+          <Feather name="heart" size={50} color={COLORS.primary} />
+          <Text style={styles.appName}>SauPet</Text>
+          <Text style={styles.brandSubtitle}>
+            Cuidado veterinário na palma da sua mão
+          </Text>
+        </View>
+
+        <View style={styles.card}>
           <Text style={styles.title}>Criar Conta</Text>
           <Text style={styles.subtitle}>Preencha os seus dados para começar</Text>
 
+          <Text style={styles.label}>Nome completo</Text>
           <TextInput
             style={estiloInput(nome)}
             placeholder="Seu nome completo"
+            placeholderTextColor={COLORS.textSecondary}
             value={nome}
             onChangeText={setNome}
           />
 
+          <Text style={styles.label}>CPF</Text>
           <TextInput
             style={estiloInput(cpf)}
             placeholder="000.000.000-00"
+            placeholderTextColor={COLORS.textSecondary}
             value={cpf}
             onChangeText={setCpf}
             keyboardType="numeric"
           />
 
+          <Text style={styles.label}>E-mail</Text>
           <TextInput
-            style={estiloInput(email)}
+            style={estiloInput(email, Boolean(erroEmail))}
             placeholder="seu@email.com"
+            placeholderTextColor={COLORS.textSecondary}
             value={email}
-            onChangeText={setEmail}
+            onChangeText={(texto) => {
+              setEmail(texto);
+              if (erroEmail) setErroEmail("");
+            }}
             keyboardType="email-address"
             autoCapitalize="none"
           />
+          {erroEmail ? <Text style={styles.fieldError}>{erroEmail}</Text> : null}
 
+          <Text style={styles.label}>Telefone</Text>
           <TextInput
             style={estiloInput(telefone)}
-            placeholder="(00) 00000-0000"
+            placeholder="(55) 44 444332211"
+            placeholderTextColor={COLORS.textSecondary}
             value={telefone}
-            onChangeText={setTelefone}
-            keyboardType="phone-pad"
+            onChangeText={(texto) => setTelefone(formatarTelefoneDdi(texto))}
+            keyboardType="numeric"
+            maxLength={18}
           />
 
+          <Text style={styles.label}>Senha</Text>
           <View style={styles.passwordContainer}>
             <TextInput
               style={[estiloInput(senha), styles.passwordInput]}
               placeholder="Crie uma senha (mín. 12 caracteres)"
+              placeholderTextColor={COLORS.textSecondary}
               secureTextEntry={!mostrarSenha}
               value={senha}
               onChangeText={setSenha}
@@ -201,7 +263,11 @@ export default function Cadastro({ navigation }: any) {
               style={styles.eyeButton}
               onPress={() => setMostrarSenha(!mostrarSenha)}
             >
-              <Ionicons name={mostrarSenha ? "eye-off" : "eye"} size={22} color="#666" />
+              <Ionicons
+                name={mostrarSenha ? "eye-off" : "eye"}
+                size={20}
+                color={COLORS.primary}
+              />
             </TouchableOpacity>
           </View>
 
@@ -223,7 +289,7 @@ export default function Cadastro({ navigation }: any) {
                   key={index}
                   style={[
                     styles.checklistItem,
-                    { color: req.valido ? CORES_FORCA.forte : "#666" },
+                    { color: req.valido ? CORES_FORCA.forte : COLORS.textSecondary },
                   ]}
                 >
                   {req.valido ? "✓" : "•"} {req.texto}
@@ -232,10 +298,12 @@ export default function Cadastro({ navigation }: any) {
             </View>
           )}
 
+          <Text style={styles.label}>Confirmar senha</Text>
           <View style={styles.passwordContainer}>
             <TextInput
               style={[estiloInput(confirmarSenha), styles.passwordInput]}
               placeholder="Confirme sua senha"
+              placeholderTextColor={COLORS.textSecondary}
               secureTextEntry={!mostrarConfirmarSenha}
               value={confirmarSenha}
               onChangeText={setConfirmarSenha}
@@ -244,7 +312,11 @@ export default function Cadastro({ navigation }: any) {
               style={styles.eyeButton}
               onPress={() => setMostrarConfirmarSenha(!mostrarConfirmarSenha)}
             >
-              <Ionicons name={mostrarConfirmarSenha ? "eye-off" : "eye"} size={22} color="#666" />
+              <Ionicons
+                name={mostrarConfirmarSenha ? "eye-off" : "eye"}
+                size={20}
+                color={COLORS.primary}
+              />
             </TouchableOpacity>
           </View>
 
@@ -252,7 +324,7 @@ export default function Cadastro({ navigation }: any) {
 
           <TouchableOpacity style={styles.button} onPress={handleCadastro} disabled={loading}>
             {loading ? (
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color={COLORS.surface} />
             ) : (
               <Text style={styles.buttonText}>Criar Conta</Text>
             )}
@@ -285,17 +357,76 @@ export default function Cadastro({ navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-  scrollContainer: { flexGrow: 1, justifyContent: "center" },
-  container: { padding: 20 },
-  title: { fontSize: 24, fontWeight: "bold", textAlign: "center", marginBottom: 5 },
-  subtitle: { textAlign: "center", marginBottom: 20, color: "#666" },
+  screen: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+  },
+  scrollContainer: {
+    flexGrow: 1,
+    justifyContent: "center",
+    padding: 20,
+    paddingVertical: 32,
+  },
+  logoContainer: {
+    alignItems: "center",
+    marginBottom: 24,
+  },
+  appName: {
+    fontSize: 26,
+    fontWeight: "700",
+    color: COLORS.textPrimary,
+    marginTop: 8,
+  },
+  brandSubtitle: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+    textAlign: "center",
+    marginTop: 2,
+  },
+  card: {
+    width: "100%",
+    maxWidth: 460,
+    alignSelf: "center",
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 16,
+    padding: 22,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.05,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  title: {
+    fontSize: 20,
+    fontWeight: "700",
+    textAlign: "center",
+    color: COLORS.textPrimary,
+    marginBottom: 4,
+  },
+  subtitle: {
+    fontSize: 14,
+    textAlign: "center",
+    marginBottom: 18,
+    color: COLORS.textSecondary,
+  },
+  label: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: COLORS.textPrimary,
+    marginBottom: 6,
+  },
   input: {
     borderWidth: 1,
-    borderColor: "#ccc",
-    borderRadius: 10,
-    padding: 12,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
     marginBottom: 12,
-    backgroundColor: "#fff",
+    backgroundColor: COLORS.bg,
+    fontSize: 14,
+    color: COLORS.textPrimary,
   },
   passwordContainer: {
     flexDirection: "row",
@@ -317,7 +448,7 @@ const styles = StyleSheet.create({
   },
   barBackground: {
     height: 6,
-    backgroundColor: "#e0e0e0",
+    backgroundColor: COLORS.border,
     borderRadius: 3,
     overflow: "hidden",
     marginBottom: 6,
@@ -328,7 +459,7 @@ const styles = StyleSheet.create({
   },
   strengthLabel: {
     fontSize: 12,
-    fontWeight: "bold",
+    fontWeight: "700",
     marginBottom: 4,
   },
   checklistItem: {
@@ -336,14 +467,38 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   button: {
-    backgroundColor: "#4CAF50",
-    padding: 15,
-    borderRadius: 10,
+    backgroundColor: COLORS.primary,
+    paddingVertical: 13,
+    borderRadius: 12,
     alignItems: "center",
-    marginTop: 10,
+    marginTop: 6,
+    marginBottom: 16,
   },
-  buttonText: { color: "#fff", fontWeight: "bold" },
-  erro: { color: CORES_FORCA.fraca, marginBottom: 10, textAlign: "center" },
-  loginText: { marginTop: 15, textAlign: "center", color: "#333" },
-  loginLink: { color: "#4CAF50", fontWeight: "bold" },
+  buttonText: {
+    color: COLORS.surface,
+    fontSize: 16,
+    fontWeight: "600",
+  },
+  erro: {
+    color: COLORS.danger,
+    fontSize: 13,
+    marginBottom: 10,
+    textAlign: "center",
+  },
+  fieldError: {
+    color: COLORS.danger,
+    fontSize: 12,
+    fontWeight: "500",
+    marginTop: -8,
+    marginBottom: 10,
+  },
+  loginText: {
+    textAlign: "center",
+    fontSize: 14,
+    color: COLORS.textSecondary,
+  },
+  loginLink: {
+    color: COLORS.primary,
+    fontWeight: "600",
+  },
 });

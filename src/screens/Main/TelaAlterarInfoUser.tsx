@@ -27,6 +27,16 @@ const CORES_FORCA = {
   forte: COLORS.primary,
 };
 
+const formatarTelefoneDdi = (valor: string): string => {
+  const digitos = valor.replace(/\D/g, "").slice(0, 13);
+  if (digitos.length === 0) return "";
+  if (digitos.length <= 2) return digitos;
+  if (digitos.length <= 4) {
+    return `(${digitos.slice(0, 2)}) ${digitos.slice(2)}`;
+  }
+  return `(${digitos.slice(0, 2)}) ${digitos.slice(2, 4)} ${digitos.slice(4)}`;
+};
+
 function avaliarForcaSenha(senha: string) {
   const requisitos = [
     { texto: "Mínimo de 12 caracteres", valido: senha.length >= 12 },
@@ -93,7 +103,7 @@ export default function TelaAlterarInfoUser() {
         if (!data) return;
         setNome(data.nome || "");
         setEmail(data.email || "");
-        setTelefone(data.telefone || "");
+        setTelefone(formatarTelefoneDdi(data.telefone || ""));
         setCpf(data.cpf || "");
       })
       .catch(() => {
@@ -107,7 +117,9 @@ export default function TelaAlterarInfoUser() {
     setErro(false);
     setMensagemErro("");
 
-    if (!nome.trim() || !email.trim() || !telefone.trim() || !cpf.trim()) {
+    const telefoneNumerico = telefone.replace(/\D/g, "");
+
+    if (!nome.trim() || !email.trim() || !telefoneNumerico || !cpf.trim()) {
       setErro(true);
       setMensagemErro("Nome, e-mail, telefone e CPF são obrigatórios.");
       return;
@@ -126,7 +138,7 @@ export default function TelaAlterarInfoUser() {
       const payload: Record<string, string> = {
         nome: nome.trim(),
         email: email.trim(),
-        telefone: telefone.trim(),
+        telefone: telefoneNumerico,
         cpf: cpf.trim(),
       };
 
@@ -147,7 +159,7 @@ export default function TelaAlterarInfoUser() {
         await updateUser({
           name: nome.trim(),
           email: email.trim(),
-          telefone: telefone.trim(),
+          telefone: telefoneNumerico,
           cpf: updatedData.cpf || cpf.trim(),
         });
         setModalSucessoVisible(true);
@@ -292,14 +304,15 @@ export default function TelaAlterarInfoUser() {
           <Text style={styles.label}>Telefone</Text>
           <TextInput
             style={[styles.input, erro && !telefone.trim() && styles.inputError]}
-            placeholder="(00) 00000-0000"
+            placeholder="(55) 44 444332211"
             placeholderTextColor={COLORS.textSecondary}
             value={telefone}
             onChangeText={(text) => {
-              setTelefone(text);
+              setTelefone(formatarTelefoneDdi(text));
               if (erro) setErro(false);
             }}
-            keyboardType="phone-pad"
+            keyboardType="numeric"
+            maxLength={18}
           />
 
           <Text style={styles.label}>CPF</Text>

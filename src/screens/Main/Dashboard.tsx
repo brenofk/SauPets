@@ -941,7 +941,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#C6E7D4",
+    borderColor: COLORS.border,
   },
   headerTextGroup: {
     flex: 1,
@@ -1051,7 +1051,7 @@ const styles = StyleSheet.create({
     gap: 8,
     backgroundColor: COLORS.primaryLight,
     borderWidth: 1,
-    borderColor: "#B7DFC8",
+    borderColor: COLORS.border,
     padding: 12,
     borderRadius: 12,
     marginBottom: 16,

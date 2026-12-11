@@ -16,7 +16,7 @@ import { AuthContext } from "../../contexts/AuthContext";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../../routes/AppRoutes";
 import { API_URL } from '../../config/config';
-import { cores } from '../../estilos/cores';
+import { COLORS } from '../../estilos/cores';
 
 type LoginScreenNavigationProp = NativeStackNavigationProp<
   RootStackParamList,
@@ -42,7 +42,7 @@ export default function Login() {
   if (!fontsLoaded) {
     return (
       <View style={styles.loaderContainer}>
-        <ActivityIndicator size="large" color={cores.verdePrincipal} />
+        <ActivityIndicator size="large" color={COLORS.primary} />
       </View>
     );
   }
@@ -82,7 +82,7 @@ export default function Login() {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <View style={styles.logoContainer}>
-        <Feather name="heart" size={50} color={cores.verdePrincipal} />
+        <Feather name="heart" size={50} color={COLORS.primary} />
         <Text style={styles.appName}>SauPet</Text>
         <Text style={styles.subtitle}>
           Cuidado veterinário na palma da sua mão
@@ -95,12 +95,12 @@ export default function Login() {
           Acesse sua conta para cuidar dos seus pets
         </Text>
 
-        <View style={[styles.inputContainer, emailError ? { borderColor: cores.erro } : null]}>
-          <Feather name="mail" size={20} color="#888" style={styles.icon} />
+        <View style={[styles.inputContainer, emailError ? { borderColor: COLORS.danger } : null]}>
+          <Feather name="mail" size={20} color={COLORS.textSecondary} style={styles.icon} />
           <TextInput
             style={styles.input}
             placeholder="seu@email.com"
-            placeholderTextColor="#aaa"
+            placeholderTextColor={COLORS.textSecondary}
             value={email}
             onChangeText={setEmail}
             keyboardType="email-address"
@@ -109,12 +109,12 @@ export default function Login() {
         </View>
         {emailError ? <Text style={styles.errorText}>{emailError}</Text> : null}
 
-        <View style={[styles.inputContainer, senhaError ? { borderColor: cores.erro } : null]}>
-          <Feather name="lock" size={20} color="#888" style={styles.icon} />
+        <View style={[styles.inputContainer, senhaError ? { borderColor: COLORS.danger } : null]}>
+          <Feather name="lock" size={20} color={COLORS.textSecondary} style={styles.icon} />
           <TextInput
             style={styles.input}
             placeholder="Sua senha"
-            placeholderTextColor="#aaa"
+            placeholderTextColor={COLORS.textSecondary}
             secureTextEntry={!showPassword}
             value={senha}
             onChangeText={setSenha}
@@ -123,7 +123,7 @@ export default function Login() {
             <Feather
               name={showPassword ? "eye-off" : "eye"}
               size={20}
-              color={cores.verdePrincipal}
+              color={COLORS.primary}
               style={{ marginRight: 8 }}
             />
           </TouchableOpacity>
@@ -142,7 +142,7 @@ export default function Login() {
           disabled={loading}
         >
           {loading ? (
-            <ActivityIndicator color={cores.branco} />
+            <ActivityIndicator color={COLORS.surface} />
           ) : (
             <Text style={styles.buttonText}>Entrar</Text>
           )}
@@ -165,26 +165,32 @@ export default function Login() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: cores.fundoPrincipal,
+    backgroundColor: COLORS.bg,
     justifyContent: "center",
     padding: 20,
   },
   loaderContainer: {
     flex: 1,
+    backgroundColor: COLORS.bg,
     justifyContent: "center",
     alignItems: "center",
   },
   logoContainer: { alignItems: "center", marginBottom: 30 },
-  appName: { fontSize: 26, fontWeight: "bold", color: cores.textoBase, marginTop: 10 },
-  subtitle: { fontSize: 14, color: cores.textoSecundario, textAlign: "center" },
+  appName: { fontSize: 26, fontWeight: "bold", color: COLORS.textPrimary, marginTop: 10 },
+  subtitle: { fontSize: 14, color: COLORS.textSecondary, textAlign: "center" },
   card: {
-    backgroundColor: cores.branco,
-    padding: 20,
+    width: "100%",
+    maxWidth: 460,
+    alignSelf: "center",
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 22,
     borderRadius: 16,
-    shadowColor: "#000",
+    shadowColor: "#0F172A",
     shadowOpacity: 0.05,
     shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 4,
+    shadowRadius: 8,
     elevation: 3,
   },
   title: {
@@ -192,11 +198,11 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     marginBottom: 4,
     textAlign: "center",
-    color: cores.textoBase,
+    color: COLORS.textPrimary,
   },
   description: {
     fontSize: 14,
-    color: cores.textoSecundario,
+    color: COLORS.textSecondary,
     marginBottom: 16,
     textAlign: "center",
   },
@@ -204,31 +210,32 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: cores.borda,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.bg,
     borderRadius: 12,
     marginBottom: 12,
     paddingHorizontal: 10,
   },
   icon: { marginRight: 8 },
-  input: { flex: 1, paddingVertical: 10, fontSize: 14, color: cores.textoBase },
+  input: { flex: 1, paddingVertical: 10, fontSize: 14, color: COLORS.textPrimary },
   forgotText: {
-    color: cores.verdePrincipal,
+    color: COLORS.primary,
     fontSize: 13,
     textAlign: "right",
     marginBottom: 16,
   },
   button: {
-    backgroundColor: cores.verdePrincipal,
+    backgroundColor: COLORS.primary,
     borderRadius: 12,
-    paddingVertical: 12,
+    paddingVertical: 13,
     alignItems: "center",
     marginBottom: 16,
   },
-  buttonText: { color: cores.branco, fontSize: 16, fontWeight: "600" },
-  registerText: { fontSize: 14, textAlign: "center", color: cores.textoSecundario },
-  registerLink: { color: cores.verdePrincipal, fontWeight: "600" },
+  buttonText: { color: COLORS.surface, fontSize: 16, fontWeight: "600" },
+  registerText: { fontSize: 14, textAlign: "center", color: COLORS.textSecondary },
+  registerLink: { color: COLORS.primary, fontWeight: "600" },
   errorText: {
-    color: cores.erro,
+    color: COLORS.danger,
     fontSize: 12,
     marginBottom: 8,
     marginLeft: 4,
