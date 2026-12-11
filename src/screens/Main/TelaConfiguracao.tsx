@@ -1,10 +1,10 @@
+// src/screens/Main/TelaConfiguracao.tsx
 import React, { useContext, useState } from "react";
 import {
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
-  ScrollView,
   ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -15,6 +15,7 @@ import { AuthContext } from "../../contexts/AuthContext";
 import { API_URL } from "../../config/config";
 import { COLORS } from "../../estilos/cores";
 import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
+import { LayoutPrincipal } from "../../components/LayoutPrincipal";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type ConfigRouteProp = RouteProp<RootStackParamList, "TelaConfiguracao">;
@@ -39,8 +40,8 @@ export default function TelaConfiguracao() {
     mensagem: "",
   });
 
-  const handleVoltar = () => {
-    if (route.params?.abrirMenuAoVoltar) {
+  const handleVoltar = (isDesktop: boolean) => {
+    if (route.params?.abrirMenuAoVoltar && !isDesktop) {
       navigation.navigate("Dashboard", { abrirMenuAoVoltar: true });
       return;
     }
@@ -108,88 +109,142 @@ export default function TelaConfiguracao() {
   };
 
   return (
-    <View style={styles.screen}>
-      <ScrollView
-        contentContainerStyle={styles.container}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Cabeçalho */}
-        <View style={styles.headerContainer}>
-          <TouchableOpacity
-            style={styles.backIconButton}
-            onPress={handleVoltar}
-          >
-            <Ionicons name="arrow-back" size={22} color={COLORS.textPrimary} />
-          </TouchableOpacity>
-          <View style={styles.headerTextGroup}>
-            <Text style={styles.headerText}>Configurações</Text>
-            <Text style={styles.headerSubtitle}>
-              Gerencie os dados da sua conta
-            </Text>
-          </View>
-        </View>
-
-        {/* Card Conta */}
-        <View style={styles.card}>
-          <View style={styles.accountSummary}>
-            <View style={styles.avatar}>
-              <Ionicons name="person" size={20} color={COLORS.primary} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.accountName} numberOfLines={1}>
-                {user?.name || "Usuário"}
-              </Text>
-              {user?.email ? (
-                <Text style={styles.accountEmail} numberOfLines={1}>
-                  {user.email}
+    <>
+      <LayoutPrincipal
+        telaAtiva="configuracoes"
+        abrirMenuAoVoltar={route.params?.abrirMenuAoVoltar}
+        onLimparAbrirMenu={() =>
+          navigation.setParams({ abrirMenuAoVoltar: undefined })
+        }
+        renderHeader={({ isDesktop, openMenu }) => (
+          <>
+            {/* Cabeçalho */}
+            <View style={styles.headerContainer}>
+              {!isDesktop && (
+                <TouchableOpacity
+                  style={styles.iconActionButton}
+                  onPress={() => handleVoltar(isDesktop)}
+                >
+                  <Ionicons
+                    name="arrow-back"
+                    size={22}
+                    color={COLORS.textPrimary}
+                  />
+                </TouchableOpacity>
+              )}
+              <View style={styles.headerTextGroup}>
+                <Text style={styles.headerText}>Configurações</Text>
+                <Text style={styles.headerSubtitle}>
+                  Gerencie os dados da sua conta
                 </Text>
-              ) : null}
-            </View>
-          </View>
-
-          <View style={styles.divider} />
-
-          <TouchableOpacity
-            style={styles.optionButton}
-            onPress={handleAlterarDados}
-            disabled={excluindo}
-          >
-            <View style={[styles.optionIconBox, { backgroundColor: COLORS.primaryLight }]}>
-              <Ionicons name="create-outline" size={20} color={COLORS.primary} />
-            </View>
-            <Text style={styles.optionText}>Alterar dados</Text>
-            <Ionicons name="chevron-forward" size={18} color={COLORS.textSecondary} />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.optionButton, styles.lastOptionButton]}
-            onPress={handleExcluirConta}
-            disabled={excluindo}
-          >
-            <View style={[styles.optionIconBox, { backgroundColor: COLORS.dangerLight }]}>
-              {excluindo ? (
-                <ActivityIndicator size="small" color={COLORS.danger} />
-              ) : (
-                <Ionicons name="trash-outline" size={20} color={COLORS.danger} />
+              </View>
+              {!isDesktop && (
+                <TouchableOpacity
+                  style={styles.iconActionButton}
+                  onPress={openMenu}
+                >
+                  <Ionicons
+                    name="menu-outline"
+                    size={26}
+                    color={COLORS.textPrimary}
+                  />
+                </TouchableOpacity>
               )}
             </View>
-            <Text style={[styles.optionText, { color: COLORS.danger }]}>
-              {excluindo ? "Excluindo conta..." : "Excluir conta"}
-            </Text>
-            <Ionicons name="chevron-forward" size={18} color={COLORS.danger} />
-          </TouchableOpacity>
-        </View>
 
-        {/* Botão secundário para voltar ao início */}
-        <TouchableOpacity
-          style={styles.secondaryButton}
-          onPress={() => navigation.navigate("Dashboard")}
-          disabled={excluindo}
-        >
-          <Ionicons name="home-outline" size={18} color={COLORS.primary} />
-          <Text style={styles.secondaryButtonText}>Voltar ao Início</Text>
-        </TouchableOpacity>
-      </ScrollView>
+            {/* Card Conta */}
+            <View style={styles.card}>
+              <View style={styles.accountSummary}>
+                <View style={styles.avatar}>
+                  <Ionicons name="person" size={20} color={COLORS.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.accountName} numberOfLines={1}>
+                    {user?.name || "Usuário"}
+                  </Text>
+                  {user?.email ? (
+                    <Text style={styles.accountEmail} numberOfLines={1}>
+                      {user.email}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+
+              <View style={styles.divider} />
+
+              <TouchableOpacity
+                style={styles.optionButton}
+                onPress={handleAlterarDados}
+                disabled={excluindo}
+              >
+                <View
+                  style={[
+                    styles.optionIconBox,
+                    { backgroundColor: COLORS.primaryLight },
+                  ]}
+                >
+                  <Ionicons
+                    name="create-outline"
+                    size={20}
+                    color={COLORS.primary}
+                  />
+                </View>
+                <Text style={styles.optionText}>Alterar dados</Text>
+                <Ionicons
+                  name="chevron-forward"
+                  size={18}
+                  color={COLORS.textSecondary}
+                />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.optionButton, styles.lastOptionButton]}
+                onPress={handleExcluirConta}
+                disabled={excluindo}
+              >
+                <View
+                  style={[
+                    styles.optionIconBox,
+                    { backgroundColor: COLORS.dangerLight },
+                  ]}
+                >
+                  {excluindo ? (
+                    <ActivityIndicator size="small" color={COLORS.danger} />
+                  ) : (
+                    <Ionicons
+                      name="trash-outline"
+                      size={20}
+                      color={COLORS.danger}
+                    />
+                  )}
+                </View>
+                <Text style={[styles.optionText, { color: COLORS.danger }]}>
+                  {excluindo ? "Excluindo conta..." : "Excluir conta"}
+                </Text>
+                <Ionicons
+                  name="chevron-forward"
+                  size={18}
+                  color={COLORS.danger}
+                />
+              </TouchableOpacity>
+            </View>
+
+            {/* Botão secundário para voltar ao início (exibido apenas no mobile/tablet) */}
+            {!isDesktop && (
+              <TouchableOpacity
+                style={styles.secondaryButton}
+                onPress={() => navigation.navigate("Dashboard")}
+                disabled={excluindo}
+              >
+                <Ionicons name="home-outline" size={18} color={COLORS.primary} />
+                <Text style={styles.secondaryButtonText}>Voltar ao Início</Text>
+              </TouchableOpacity>
+            )}
+          </>
+        )}
+      >
+        {null}
+      </LayoutPrincipal>
 
       <ModalFeedback
         visible={confirmarExclusaoVisible}
@@ -215,27 +270,18 @@ export default function TelaConfiguracao() {
           }
         }}
       />
-    </View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: COLORS.bg,
-  },
-  container: {
-    flexGrow: 1,
-    padding: 20,
-    paddingBottom: 40,
-  },
   headerContainer: {
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
     marginBottom: 24,
   },
-  backIconButton: {
+  iconActionButton: {
     width: 42,
     height: 42,
     borderRadius: 12,

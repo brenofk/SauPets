@@ -16,6 +16,8 @@ import { Ionicons } from "@expo/vector-icons";
 import Svg, { Circle, Ellipse, Path, G } from "react-native-svg";
 import { COLORS } from "../estilos/cores";
 
+export type TelaAtivaMenu = "inicio" | "pet" | "vacina" | "configuracoes";
+
 type MenuLateralProps = {
   visible: boolean;
   slideAnim: Animated.Value;
@@ -29,6 +31,7 @@ type MenuLateralProps = {
   onOpenSobre: () => void;
   onLogout: () => Promise<void> | void;
   permanente?: boolean;
+  telaAtiva?: TelaAtivaMenu;
 };
 
 function IlustracaoGatinho(): React.ReactElement {
@@ -165,12 +168,18 @@ export function MenuLateral({
   onOpenSobre,
   onLogout,
   permanente,
+  telaAtiva = "inicio",
 }: MenuLateralProps): React.ReactElement {
   const { width } = useWindowDimensions();
   const isDesktop = permanente ?? width >= 1024;
 
   const textoPets =
     totalPets === 1 ? "1 pet cadastrado" : `${totalPets} pets cadastrados`;
+
+  const isInicioAtivo = telaAtiva === "inicio";
+  const isPetAtivo = telaAtiva === "pet";
+  const isVacinaAtiva = telaAtiva === "vacina";
+  const isConfigAtivo = telaAtiva === "configuracoes";
 
   const conteudoMenu = (
     <ScrollView
@@ -240,14 +249,23 @@ export function MenuLateral({
 
         <TouchableOpacity
           activeOpacity={0.75}
-          style={[styles.menuItem, styles.menuItemActive]}
+          style={[styles.menuItem, isInicioAtivo && styles.menuItemActive]}
           onPress={onNavigateInicio}
         >
-          <View style={[styles.iconBox, styles.iconBoxActive]}>
-            <Ionicons name="home-outline" size={18} color={COLORS.surface} />
+          <View style={[styles.iconBox, isInicioAtivo && styles.iconBoxActive]}>
+            <Ionicons
+              name="home-outline"
+              size={18}
+              color={isInicioAtivo ? COLORS.surface : COLORS.primary}
+            />
           </View>
           <View style={styles.menuTextCol}>
-            <Text style={[styles.menuItemText, styles.menuItemTextActive]}>
+            <Text
+              style={[
+                styles.menuItemText,
+                isInicioAtivo && styles.menuItemTextActive,
+              ]}
+            >
               Início
             </Text>
             <Text style={styles.menuItemSub}>Painel principal</Text>
@@ -256,32 +274,50 @@ export function MenuLateral({
 
         <TouchableOpacity
           activeOpacity={0.75}
-          style={styles.menuItem}
+          style={[styles.menuItem, isPetAtivo && styles.menuItemActive]}
           onPress={onNavigateCadastroPet}
         >
-          <View style={styles.iconBox}>
-            <Ionicons name="paw-outline" size={18} color={COLORS.primary} />
+          <View style={[styles.iconBox, isPetAtivo && styles.iconBoxActive]}>
+            <Ionicons
+              name="paw-outline"
+              size={18}
+              color={isPetAtivo ? COLORS.surface : COLORS.primary}
+            />
           </View>
           <View style={styles.menuTextCol}>
-            <Text style={styles.menuItemText}>Cadastrar Pet</Text>
+            <Text
+              style={[
+                styles.menuItemText,
+                isPetAtivo && styles.menuItemTextActive,
+              ]}
+            >
+              Cadastrar Pet
+            </Text>
             <Text style={styles.menuItemSub}>Adicionar novo pet</Text>
           </View>
         </TouchableOpacity>
 
         <TouchableOpacity
           activeOpacity={0.75}
-          style={styles.menuItem}
+          style={[styles.menuItem, isVacinaAtiva && styles.menuItemActive]}
           onPress={onNavigateCadastroVacina}
         >
-          <View style={styles.iconBox}>
+          <View style={[styles.iconBox, isVacinaAtiva && styles.iconBoxActive]}>
             <Ionicons
               name="medkit-outline"
               size={18}
-              color={COLORS.primary}
+              color={isVacinaAtiva ? COLORS.surface : COLORS.primary}
             />
           </View>
           <View style={styles.menuTextCol}>
-            <Text style={styles.menuItemText}>Nova Vacina</Text>
+            <Text
+              style={[
+                styles.menuItemText,
+                isVacinaAtiva && styles.menuItemTextActive,
+              ]}
+            >
+              Nova Vacina
+            </Text>
             <Text style={styles.menuItemSub}>Carteira Vacinal</Text>
           </View>
         </TouchableOpacity>
@@ -294,17 +330,24 @@ export function MenuLateral({
 
         <TouchableOpacity
           activeOpacity={0.75}
-          style={styles.menuItem}
+          style={[styles.menuItem, isConfigAtivo && styles.menuItemActive]}
           onPress={onNavigateConfiguracoes}
         >
-          <View style={styles.iconBox}>
+          <View style={[styles.iconBox, isConfigAtivo && styles.iconBoxActive]}>
             <Ionicons
               name="settings-outline"
               size={18}
-              color={COLORS.textPrimary}
+              color={isConfigAtivo ? COLORS.surface : COLORS.textPrimary}
             />
           </View>
-          <Text style={styles.menuItemText}>Configurações</Text>
+          <Text
+            style={[
+              styles.menuItemText,
+              isConfigAtivo && styles.menuItemTextActive,
+            ]}
+          >
+            Configurações
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity

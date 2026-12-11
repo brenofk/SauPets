@@ -1,3 +1,4 @@
+// src/screens/Main/TelaAlterarInfoUser.tsx
 import React, { useEffect, useState } from "react";
 import {
   View,
@@ -5,7 +6,6 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  ScrollView,
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
@@ -18,6 +18,7 @@ import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { API_URL } from "../../config/config";
 import { COLORS } from "../../estilos/cores";
 import ModalSucesso from "../../components/ModalSucesso";
+import { LayoutPrincipal } from "../../components/LayoutPrincipal";
 
 type NavigationProps = NativeStackNavigationProp<RootStackParamList>;
 
@@ -179,37 +180,48 @@ export default function TelaAlterarInfoUser() {
     }
   };
 
+  const handleVoltar = () => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      navigation.navigate("TelaConfiguracao");
+    }
+  };
+
   return (
     <KeyboardAvoidingView
       style={styles.screen}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <ScrollView
-        contentContainerStyle={styles.container}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.header}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => {
-              if (navigation.canGoBack()) {
-                navigation.goBack();
-              } else {
-                navigation.navigate("TelaConfiguracao");
-              }
-            }}
-          >
-            <Ionicons name="arrow-back" size={22} color={COLORS.textPrimary} />
-          </TouchableOpacity>
-          <View>
-            <Text style={styles.titulo}>Alterar Informações</Text>
-            <Text style={styles.subtitulo}>
-              Atualize seus dados cadastrais ou sua senha
-            </Text>
+      <LayoutPrincipal
+        telaAtiva="configuracoes"
+        renderHeader={({ isDesktop, openMenu }) => (
+          <View style={styles.header}>
+            <TouchableOpacity style={styles.iconButton} onPress={handleVoltar}>
+              <Ionicons
+                name="arrow-back"
+                size={22}
+                color={COLORS.textPrimary}
+              />
+            </TouchableOpacity>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.titulo}>Alterar Informações</Text>
+              <Text style={styles.subtitulo}>
+                Atualize seus dados cadastrais ou sua senha
+              </Text>
+            </View>
+            {!isDesktop && (
+              <TouchableOpacity style={styles.iconButton} onPress={openMenu}>
+                <Ionicons
+                  name="menu-outline"
+                  size={26}
+                  color={COLORS.textPrimary}
+                />
+              </TouchableOpacity>
+            )}
           </View>
-        </View>
-
+        )}
+      >
         <View style={styles.card}>
           <Text style={styles.label}>Nome completo</Text>
           <TextInput
@@ -245,7 +257,10 @@ export default function TelaAlterarInfoUser() {
               style={[
                 styles.input,
                 styles.passwordInput,
-                erro && senha.length > 0 && !analiseSenha.valido && styles.inputError,
+                erro &&
+                  senha.length > 0 &&
+                  !analiseSenha.valido &&
+                  styles.inputError,
               ]}
               placeholder="Deixe em branco para manter a senha atual"
               placeholderTextColor={COLORS.textSecondary}
@@ -354,7 +369,7 @@ export default function TelaAlterarInfoUser() {
             <Text style={styles.textoVoltar}>Voltar</Text>
           </TouchableOpacity>
         </View>
-      </ScrollView>
+      </LayoutPrincipal>
 
       <ModalSucesso
         visible={modalSucessoVisible}
@@ -375,18 +390,13 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.bg,
   },
-  container: {
-    flexGrow: 1,
-    padding: 20,
-    paddingBottom: 40,
-  },
   header: {
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
     marginBottom: 20,
   },
-  backButton: {
+  iconButton: {
     width: 42,
     height: 42,
     borderRadius: 12,

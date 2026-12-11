@@ -1,3 +1,4 @@
+// src/screens/Pets/TelaCadastroPet.tsx
 import React, { useState, useContext } from "react";
 import {
   View,
@@ -6,7 +7,6 @@ import {
   TouchableOpacity,
   StyleSheet,
   Platform,
-  ScrollView,
   KeyboardAvoidingView,
   ActivityIndicator,
 } from "react-native";
@@ -18,6 +18,7 @@ import { AuthContext } from "../../contexts/AuthContext";
 import { API_URL } from "../../config/config";
 import { COLORS } from "../../estilos/cores";
 import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
+import { LayoutPrincipal } from "../../components/LayoutPrincipal";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type CadastroPetRouteProp = RouteProp<RootStackParamList, "TelaCadastroPet">;
@@ -27,8 +28,8 @@ const TelaCadastroPet = () => {
   const route = useRoute<CadastroPetRouteProp>();
   const { user, authFetch } = useContext(AuthContext);
 
-  const handleVoltar = () => {
-    if (route.params?.abrirMenuAoVoltar) {
+  const handleVoltar = (isDesktop: boolean) => {
+    if (route.params?.abrirMenuAoVoltar && !isDesktop) {
       navigation.navigate("Dashboard", { abrirMenuAoVoltar: true });
       return;
     }
@@ -173,27 +174,44 @@ const TelaCadastroPet = () => {
       style={styles.screen}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <ScrollView
-        contentContainerStyle={styles.scrollContainer}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Cabeçalho */}
-        <View style={styles.header}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={handleVoltar}
-          >
-            <Ionicons name="arrow-back" size={22} color={COLORS.textPrimary} />
-          </TouchableOpacity>
-          <View>
-            <Text style={styles.headerTitle}>Novo Pet</Text>
-            <Text style={styles.headerSubtitle}>
-              Preencha os dados do seu companheiro
-            </Text>
+      <LayoutPrincipal
+        telaAtiva="pet"
+        abrirMenuAoVoltar={route.params?.abrirMenuAoVoltar}
+        onLimparAbrirMenu={() =>
+          navigation.setParams({ abrirMenuAoVoltar: undefined })
+        }
+        renderHeader={({ isDesktop, openMenu }) => (
+          <View style={styles.header}>
+            {!isDesktop && (
+              <TouchableOpacity
+                style={styles.iconButton}
+                onPress={() => handleVoltar(isDesktop)}
+              >
+                <Ionicons
+                  name="arrow-back"
+                  size={22}
+                  color={COLORS.textPrimary}
+                />
+              </TouchableOpacity>
+            )}
+            <View style={{ flex: 1 }}>
+              <Text style={styles.headerTitle}>Novo Pet</Text>
+              <Text style={styles.headerSubtitle}>
+                Preencha os dados do seu companheiro
+              </Text>
+            </View>
+            {!isDesktop && (
+              <TouchableOpacity style={styles.iconButton} onPress={openMenu}>
+                <Ionicons
+                  name="menu-outline"
+                  size={26}
+                  color={COLORS.textPrimary}
+                />
+              </TouchableOpacity>
+            )}
           </View>
-        </View>
-
+        )}
+      >
         {/* Formulário em Card */}
         <View style={styles.card}>
           {/* Nome */}
@@ -295,7 +313,10 @@ const TelaCadastroPet = () => {
 
           {/* Peso */}
           <Text style={styles.label}>
-            Peso (kg) <Text style={styles.optional}>(opcional — use vírgula ou ponto)</Text>
+            Peso (kg){" "}
+            <Text style={styles.optional}>
+              (opcional — use vírgula ou ponto)
+            </Text>
           </Text>
           <TextInput
             placeholder="Ex: 4,5"
@@ -329,13 +350,17 @@ const TelaCadastroPet = () => {
               <ActivityIndicator color="#FFF" />
             ) : (
               <>
-                <Ionicons name="checkmark-circle-outline" size={20} color="#FFF" />
+                <Ionicons
+                  name="checkmark-circle-outline"
+                  size={20}
+                  color="#FFF"
+                />
                 <Text style={styles.primaryButtonText}>Cadastrar Pet</Text>
               </>
             )}
           </TouchableOpacity>
         </View>
-      </ScrollView>
+      </LayoutPrincipal>
 
       <ModalFeedback
         visible={feedback.visible}
@@ -365,20 +390,14 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.bg,
   },
-  scrollContainer: {
-    padding: 20,
-    paddingBottom: 40,
-  },
   header: {
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
     marginBottom: 20,
     width: "100%",
-    maxWidth: 720,
-    alignSelf: "center",
   },
-  backButton: {
+  iconButton: {
     width: 42,
     height: 42,
     borderRadius: 12,
@@ -400,8 +419,6 @@ const styles = StyleSheet.create({
   },
   card: {
     width: "100%",
-    maxWidth: 720,
-    alignSelf: "center",
     backgroundColor: COLORS.surface,
     borderRadius: 16,
     padding: 20,

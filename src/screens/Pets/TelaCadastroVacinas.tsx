@@ -1,3 +1,4 @@
+// src/screens/Pets/TelaCadastroVacinas.tsx
 import React, { useState, useContext, useCallback, useMemo } from "react";
 import {
   View,
@@ -21,6 +22,7 @@ import { API_URL } from "../../config/config";
 import { COLORS } from "../../estilos/cores";
 import { SeletorData } from "../../components/SeletorData";
 import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
+import { LayoutPrincipal } from "../../components/LayoutPrincipal";
 
 type VacinasScreenNavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -39,8 +41,8 @@ type PetItem = {
 };
 
 export default function TelaCadastroVacinas({ navigation, route }: Props) {
-  const handleVoltar = () => {
-    if (route?.params?.abrirMenuAoVoltar) {
+  const handleVoltar = (isDesktop: boolean) => {
+    if (route?.params?.abrirMenuAoVoltar && !isDesktop) {
       navigation.navigate("Dashboard", { abrirMenuAoVoltar: true });
       return;
     }
@@ -50,6 +52,7 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
       navigation.navigate("Dashboard");
     }
   };
+
   const { user, authFetch } = useContext(AuthContext);
   const [pets, setPets] = useState<PetItem[]>([]);
   const [selectedPetId, setSelectedPetId] = useState<string>("");
@@ -204,27 +207,45 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
       style={styles.screen}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <ScrollView
-        contentContainerStyle={styles.scrollContainer}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Cabeçalho */}
-        <View style={styles.header}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={handleVoltar}
-          >
-            <Ionicons name="arrow-back" size={22} color={COLORS.textPrimary} />
-          </TouchableOpacity>
-          <View>
-            <Text style={styles.headerTitle}>Nova Vacina</Text>
-            <Text style={styles.headerSubtitle}>
-              Registre a aplicação e o reforço do pet
-            </Text>
+      <LayoutPrincipal
+        telaAtiva="vacina"
+        totalPetsExterno={pets.length}
+        abrirMenuAoVoltar={route?.params?.abrirMenuAoVoltar}
+        onLimparAbrirMenu={() =>
+          navigation.setParams({ abrirMenuAoVoltar: undefined })
+        }
+        renderHeader={({ isDesktop, openMenu }) => (
+          <View style={styles.header}>
+            {!isDesktop && (
+              <TouchableOpacity
+                style={styles.iconButton}
+                onPress={() => handleVoltar(isDesktop)}
+              >
+                <Ionicons
+                  name="arrow-back"
+                  size={22}
+                  color={COLORS.textPrimary}
+                />
+              </TouchableOpacity>
+            )}
+            <View style={{ flex: 1 }}>
+              <Text style={styles.headerTitle}>Nova Vacina</Text>
+              <Text style={styles.headerSubtitle}>
+                Registre a aplicação e o reforço do pet
+              </Text>
+            </View>
+            {!isDesktop && (
+              <TouchableOpacity style={styles.iconButton} onPress={openMenu}>
+                <Ionicons
+                  name="menu-outline"
+                  size={26}
+                  color={COLORS.textPrimary}
+                />
+              </TouchableOpacity>
+            )}
           </View>
-        </View>
-
+        )}
+      >
         {/* Formulário em Card */}
         <View style={styles.card}>
           {carregandoPets ? (
@@ -391,7 +412,7 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
             </>
           )}
         </View>
-      </ScrollView>
+      </LayoutPrincipal>
 
       {/* Modal de Seleção de Pet */}
       <Modal
@@ -550,20 +571,14 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.bg,
   },
-  scrollContainer: {
-    padding: 20,
-    paddingBottom: 40,
-  },
   header: {
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
     marginBottom: 20,
     width: "100%",
-    maxWidth: 720,
-    alignSelf: "center",
   },
-  backButton: {
+  iconButton: {
     width: 42,
     height: 42,
     borderRadius: 12,
@@ -585,8 +600,6 @@ const styles = StyleSheet.create({
   },
   card: {
     width: "100%",
-    maxWidth: 720,
-    alignSelf: "center",
     backgroundColor: COLORS.surface,
     borderRadius: 16,
     padding: 20,
