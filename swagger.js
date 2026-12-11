@@ -12,6 +12,17 @@ export const swaggerDocument = {
       description: "Servidor Local de Desenvolvimento",
     },
   ],
+  components: {
+    securitySchemes: {
+      bearerAuth: {
+        type: "http",
+        scheme: "bearer",
+        bearerFormat: "JWT",
+        description: "Informe o token JWT retornado em POST /login",
+      },
+    },
+  },
+  security: [{ bearerAuth: [] }],
   tags: [
     { name: "Autenticação", description: "Login de usuários" },
     { name: "Usuários", description: "Gerenciamento de tutores" },
@@ -23,6 +34,7 @@ export const swaggerDocument = {
       post: {
         tags: ["Autenticação"],
         summary: "Autenticar usuário",
+        security: [],
         requestBody: {
           required: true,
           content: {
@@ -48,6 +60,7 @@ export const swaggerDocument = {
       post: {
         tags: ["Usuários"],
         summary: "Cadastrar novo usuário",
+        security: [],
         description: "Exige senha forte (mínimo 12 caracteres, maiúscula, minúscula, número e símbolo).",
         requestBody: {
           required: true,

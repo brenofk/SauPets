@@ -49,7 +49,7 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
       navigation.navigate("Dashboard");
     }
   };
-  const { user } = useContext(AuthContext);
+  const { user, authFetch } = useContext(AuthContext);
   const [pets, setPets] = useState<PetItem[]>([]);
   const [selectedPetId, setSelectedPetId] = useState<string>("");
   const [vacina, setVacina] = useState("");
@@ -94,7 +94,8 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
       }
 
       try {
-        const response = await fetch(`${API_URL}/pets/${user.id}`);
+        const response = await authFetch(`${API_URL}/pets/${user.id}`);
+        if (response.status === 401 || response.status === 403) return;
         const data = await response.json();
         setPets(Array.isArray(data) ? data : []);
       } catch (error) {
@@ -106,7 +107,7 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
     };
 
     fetchPets();
-  }, [user]);
+  }, [user, authFetch]);
 
   const limparErro = (campo: "pet" | "vacina" | "data") => {
     if (erros[campo]) {
@@ -139,11 +140,13 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
         veterinario: veterinario.trim() || null,
       };
 
-      const response = await fetch(`${API_URL}/vacinas`, {
+      const response = await authFetch(`${API_URL}/vacinas`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(novaVacina),
       });
+
+      if (response.status === 401 || response.status === 403) return;
 
       const data = await response.json();
 

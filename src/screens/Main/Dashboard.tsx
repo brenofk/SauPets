@@ -58,7 +58,7 @@ type Props = {
 };
 
 export default function Dashboard({ navigation, route }: Props) {
-  const { user, signOut } = useContext(AuthContext);
+  const { user, signOut, authFetch } = useContext(AuthContext);
 
   const [stats, setStats] = useState<Stats>({
     totalPets: 0,
@@ -171,13 +171,15 @@ export default function Dashboard({ navigation, route }: Props) {
       setLoadingStats(true);
 
       // Pets
-      const petsResponse = await fetch(`${API_URL}/pets/${user.id}`);
+      const petsResponse = await authFetch(`${API_URL}/pets/${user.id}`);
+      if (petsResponse.status === 401 || petsResponse.status === 403) return;
       const petsDataRaw = await petsResponse.json();
       const petsData: Pet[] = Array.isArray(petsDataRaw) ? petsDataRaw : [];
       setRecentPets(petsData);
 
       // Vacinas
-      const vacinasResponse = await fetch(`${API_URL}/vacinas/${user.id}`);
+      const vacinasResponse = await authFetch(`${API_URL}/vacinas/${user.id}`);
+      if (vacinasResponse.status === 401 || vacinasResponse.status === 403) return;
       const vacinasDataRaw = await vacinasResponse.json();
       const vacinasData: Vacina[] = Array.isArray(vacinasDataRaw) ? vacinasDataRaw : [];
       setVacinas(vacinasData);
@@ -208,7 +210,7 @@ export default function Dashboard({ navigation, route }: Props) {
       setLoadingStats(false);
       setLoadingPets(false);
     }
-  }, [user]);
+  }, [user, authFetch]);
 
   useFocusEffect(
     useCallback(() => {
@@ -269,11 +271,15 @@ export default function Dashboard({ navigation, route }: Props) {
         sexo: editedSexo,
         peso: pesoNormalizado !== "" ? Number(pesoNormalizado) : null,
       };
-      const res = await fetch(`${API_URL}/pets/${selectedPet.id}`, {
+      const res = await authFetch(`${API_URL}/pets/${selectedPet.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
+      if (res.status === 401 || res.status === 403) {
+        setEditPetModalVisible(false);
+        return;
+      }
       if (!res.ok) throw new Error("Erro ao atualizar pet");
       setEditPetModalVisible(false);
       setSelectedPet(null);
@@ -306,11 +312,15 @@ export default function Dashboard({ navigation, route }: Props) {
         data_reforco: editedDataReforco || null,
         veterinario: editedVeterinario || null,
       };
-      const res = await fetch(`${API_URL}/vacinas/${selectedVacina.id}`, {
+      const res = await authFetch(`${API_URL}/vacinas/${selectedVacina.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
+      if (res.status === 401 || res.status === 403) {
+        setEditVacinaModalVisible(false);
+        return;
+      }
       if (!res.ok) throw new Error("Erro ao atualizar vacina");
       setEditVacinaModalVisible(false);
       setSelectedVacina(null);
@@ -338,7 +348,11 @@ export default function Dashboard({ navigation, route }: Props) {
       const endpoint = confirmType === "pet" ? "pets" : "vacinas";
       const tipoExcluido = confirmType;
       const id = confirmItem.id;
-      const res = await fetch(`${API_URL}/${endpoint}/${id}`, { method: "DELETE" });
+      const res = await authFetch(`${API_URL}/${endpoint}/${id}`, { method: "DELETE" });
+      if (res.status === 401 || res.status === 403) {
+        setConfirmModalVisible(false);
+        return;
+      }
       if (!res.ok) throw new Error("Erro ao excluir");
       setConfirmModalVisible(false);
       setConfirmItem(null);

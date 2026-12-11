@@ -2,6 +2,8 @@
 import express from "express";
 import cors from "cors";
 import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+import rateLimit from "express-rate-limit";
 import { PrismaClient } from "@prisma/client";
 import swaggerUi from "swagger-ui-express";
 import { swaggerDocument } from "./swagger.js";
@@ -9,10 +11,55 @@ import { swaggerDocument } from "./swagger.js";
 const app = express();
 const prisma = new PrismaClient();
 const SALT_ROUNDS = 10;
+const JWT_SECRET =
+  process.env.JWT_SECRET || "saupet_dev_secret_key_change_in_production";
 
 app.use(cors());
 app.use(express.json());
-app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+
+if (process.env.NODE_ENV !== "production") {
+  app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+}
+
+// =======================
+// Rate Limiting (Hardening)
+// =======================
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutos
+  max: 10, // máximo de 10 tentativas por IP
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: "Muitas tentativas de login. Tente novamente em 15 minutos.",
+  },
+});
+
+// =======================
+// Middleware JWT
+// =======================
+function autenticarToken(req, res, next) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return res
+      .status(401)
+      .json({ error: "Token de autenticação não fornecido." });
+  }
+
+  const token = authHeader.split(" ")[1];
+  if (!token) {
+    return res
+      .status(401)
+      .json({ error: "Token de autenticação não fornecido." });
+  }
+
+  jwt.verify(token, JWT_SECRET, (err, decoded) => {
+    if (err) {
+      return res.status(403).json({ error: "Token inválido ou expirado." });
+    }
+    req.user = decoded;
+    next();
+  });
+}
 
 // =======================
 // Funções auxiliares
@@ -29,22 +76,34 @@ function validarSenhaForte(senha) {
   return regex.test(senha);
 }
 
+function mascararCpf(cpf) {
+  if (!cpf) return null;
+  const digitos = String(cpf).replace(/\D/g, "");
+  if (digitos.length !== 11) {
+    return "***.***.***-**";
+  }
+  return `***.${digitos.slice(3, 6)}.${digitos.slice(6, 9)}-**`;
+}
+
 // =======================
 // Usuários
 // =======================
 
-// Criar novo usuário
+// Criar novo usuário (público)
 app.post("/usuarios", async (req, res) => {
   try {
     const { nome, cpf, email, telefone, senha } = req.body;
 
     if (!nome || !cpf || !email || !telefone || !senha) {
-      return res.status(400).json({ error: "Todos os campos são obrigatórios." });
+      return res
+        .status(400)
+        .json({ error: "Todos os campos são obrigatórios." });
     }
 
     if (!validarSenhaForte(senha)) {
       return res.status(400).json({
-        error: "A senha deve ter no mínimo 12 caracteres, incluindo maiúscula, minúscula, número e símbolo.",
+        error:
+          "A senha deve ter no mínimo 12 caracteres, incluindo maiúscula, minúscula, número e símbolo.",
       });
     }
 
@@ -69,8 +128,8 @@ app.post("/usuarios", async (req, res) => {
   }
 });
 
-// Login
-app.post("/login", async (req, res) => {
+// Login (público + rate limit + JWT)
+app.post("/login", loginLimiter, async (req, res) => {
   try {
     const { email, senha } = req.body;
 
@@ -84,12 +143,19 @@ app.post("/login", async (req, res) => {
       return res.status(401).json({ error: "Email ou senha incorretos." });
     }
 
+    const token = jwt.sign(
+      { id: usuario.id, email: usuario.email },
+      JWT_SECRET,
+      { expiresIn: "7d" }
+    );
+
     res.json({
       id: usuario.id,
       nome: usuario.nome,
       email: usuario.email,
       telefone: usuario.telefone,
-      cpf: usuario.cpf,
+      cpf: mascararCpf(usuario.cpf),
+      token,
     });
   } catch (error) {
     console.error("❌ Erro ao fazer login:", error);
@@ -97,67 +163,108 @@ app.post("/login", async (req, res) => {
   }
 });
 
-// Buscar usuário por ID
-app.get("/usuarios/:id", async (req, res) => {
+// Buscar usuário por ID (protegido + anti-IDOR)
+app.get("/usuarios/:id", autenticarToken, async (req, res) => {
   try {
+    if (Number(req.params.id) !== Number(req.user.id)) {
+      return res
+        .status(403)
+        .json({ error: "Acesso negado: recurso pertence a outro usuário." });
+    }
+
     const usuario = await prisma.usuario.findUnique({
-      where: { id: Number(req.params.id) },
+      where: { id: Number(req.user.id) },
       select: { id: true, nome: true, email: true, telefone: true, cpf: true },
     });
-    if (!usuario) return res.status(404).json({ error: "Usuário não encontrado" });
-    res.json(usuario);
+    if (!usuario) {
+      return res.status(404).json({ error: "Usuário não encontrado" });
+    }
+
+    res.json({
+      ...usuario,
+      cpf: mascararCpf(usuario.cpf),
+    });
   } catch (error) {
     console.error("❌ Erro ao buscar usuário:", error);
     res.status(500).json({ error: "Erro ao buscar usuário" });
   }
 });
 
-// Atualizar dados do usuário
-app.put("/usuarios/:id", async (req, res) => {
+// Atualizar dados do usuário (protegido + anti-IDOR)
+app.put("/usuarios/:id", autenticarToken, async (req, res) => {
   try {
     const { id } = req.params;
+    if (Number(id) !== Number(req.user.id)) {
+      return res
+        .status(403)
+        .json({ error: "Acesso negado: recurso pertence a outro usuário." });
+    }
+
     const { nome, email, telefone, senha, cpf } = req.body;
 
-    const usuarioExistente = await prisma.usuario.findUnique({ where: { id: Number(id) } });
-    if (!usuarioExistente) return res.status(404).json({ error: "Usuário não encontrado." });
+    const usuarioExistente = await prisma.usuario.findUnique({
+      where: { id: Number(req.user.id) },
+    });
+    if (!usuarioExistente) {
+      return res.status(404).json({ error: "Usuário não encontrado." });
+    }
 
     let senhaFinal = usuarioExistente.senha;
     if (senha) {
       if (!validarSenhaForte(senha)) {
         return res.status(400).json({
-          error: "A nova senha deve ter no mínimo 12 caracteres, maiúscula, minúscula, número e símbolo.",
+          error:
+            "A nova senha deve ter no mínimo 12 caracteres, maiúscula, minúscula, número e símbolo.",
         });
       }
       senhaFinal = await bcrypt.hash(senha, SALT_ROUNDS);
     }
 
+    const cpfNovo =
+      typeof cpf === "string" && cpf.trim() !== "" && !cpf.includes("*")
+        ? cpf.trim()
+        : usuarioExistente.cpf;
+
     const usuarioAtualizado = await prisma.usuario.update({
-      where: { id: Number(id) },
+      where: { id: Number(req.user.id) },
       data: {
         nome: nome ?? usuarioExistente.nome,
         email: email ?? usuarioExistente.email,
         telefone: telefone ?? usuarioExistente.telefone,
         senha: senhaFinal,
-        cpf: cpf ?? usuarioExistente.cpf,
+        cpf: cpfNovo,
       },
       select: { id: true, nome: true, email: true, telefone: true, cpf: true },
     });
 
-    res.json(usuarioAtualizado);
+    res.json({
+      ...usuarioAtualizado,
+      cpf: mascararCpf(usuarioAtualizado.cpf),
+    });
   } catch (error) {
     console.error("❌ Erro ao atualizar usuário:", error);
     res.status(500).json({ error: "Erro ao atualizar usuário" });
   }
 });
 
-// Deletar usuário
-app.delete("/usuarios/:id", async (req, res) => {
+// Deletar usuário (protegido + anti-IDOR)
+app.delete("/usuarios/:id", autenticarToken, async (req, res) => {
   try {
     const { id } = req.params;
-    const usuarioExistente = await prisma.usuario.findUnique({ where: { id: Number(id) } });
-    if (!usuarioExistente) return res.status(404).json({ error: "Usuário não encontrado" });
+    if (Number(id) !== Number(req.user.id)) {
+      return res
+        .status(403)
+        .json({ error: "Acesso negado: recurso pertence a outro usuário." });
+    }
 
-    await prisma.usuario.delete({ where: { id: Number(id) } });
+    const usuarioExistente = await prisma.usuario.findUnique({
+      where: { id: Number(req.user.id) },
+    });
+    if (!usuarioExistente) {
+      return res.status(404).json({ error: "Usuário não encontrado" });
+    }
+
+    await prisma.usuario.delete({ where: { id: Number(req.user.id) } });
     res.json({ message: "Usuário deletado com sucesso" });
   } catch (error) {
     console.error("❌ Erro ao deletar usuário:", error);
@@ -166,19 +273,26 @@ app.delete("/usuarios/:id", async (req, res) => {
 });
 
 // =======================
-// Pets
+// Pets (protegido + anti-IDOR)
 // =======================
-app.post("/pets", async (req, res) => {
+app.post("/pets", autenticarToken, async (req, res) => {
   try {
-    const { nome, tipo, sexo, peso, usuarioId } = req.body;
+    const { nome, tipo, sexo, peso, foto_url, usuarioId } = req.body;
+
+    if (usuarioId !== undefined && Number(usuarioId) !== Number(req.user.id)) {
+      return res
+        .status(403)
+        .json({ error: "Acesso negado: não é permitido criar pet para outro usuário." });
+    }
 
     const novoPet = await prisma.pet.create({
       data: {
         nome,
         tipo,
         sexo: sexo || null,
-        peso: peso !== undefined && peso !== "" ? Number(peso) : null,
-        usuario_id: Number(usuarioId),
+        peso: peso !== undefined && peso !== "" && peso !== null ? Number(peso) : null,
+        foto_url: foto_url || null,
+        usuario_id: Number(req.user.id),
       },
     });
 
@@ -189,10 +303,16 @@ app.post("/pets", async (req, res) => {
   }
 });
 
-app.get("/pets/:usuarioId", async (req, res) => {
+app.get("/pets/:usuarioId", autenticarToken, async (req, res) => {
   try {
+    if (Number(req.params.usuarioId) !== Number(req.user.id)) {
+      return res
+        .status(403)
+        .json({ error: "Acesso negado: pets pertencem a outro usuário." });
+    }
+
     const pets = await prisma.pet.findMany({
-      where: { usuario_id: Number(req.params.usuarioId) },
+      where: { usuario_id: Number(req.user.id) },
     });
     res.json(pets);
   } catch (error) {
@@ -202,10 +322,22 @@ app.get("/pets/:usuarioId", async (req, res) => {
 });
 
 // Atualizar pet
-app.put("/pets/:id", async (req, res) => {
+app.put("/pets/:id", autenticarToken, async (req, res) => {
   try {
     const { id } = req.params;
     const { nome, tipo, sexo, peso } = req.body;
+
+    const petExistente = await prisma.pet.findUnique({
+      where: { id: Number(id) },
+    });
+    if (!petExistente) {
+      return res.status(404).json({ error: "Pet não encontrado." });
+    }
+    if (petExistente.usuario_id !== Number(req.user.id)) {
+      return res
+        .status(403)
+        .json({ error: "Acesso negado: este pet pertence a outro usuário." });
+    }
 
     const petAtualizado = await prisma.pet.update({
       where: { id: Number(id) },
@@ -213,7 +345,7 @@ app.put("/pets/:id", async (req, res) => {
         nome,
         tipo,
         sexo,
-        peso: peso !== undefined ? Number(peso) : null,
+        peso: peso !== undefined && peso !== null ? Number(peso) : null,
       },
     });
 
@@ -225,8 +357,20 @@ app.put("/pets/:id", async (req, res) => {
 });
 
 // Deletar pet
-app.delete("/pets/:id", async (req, res) => {
+app.delete("/pets/:id", autenticarToken, async (req, res) => {
   try {
+    const petExistente = await prisma.pet.findUnique({
+      where: { id: Number(req.params.id) },
+    });
+    if (!petExistente) {
+      return res.status(404).json({ error: "Pet não encontrado." });
+    }
+    if (petExistente.usuario_id !== Number(req.user.id)) {
+      return res
+        .status(403)
+        .json({ error: "Acesso negado: este pet pertence a outro usuário." });
+    }
+
     await prisma.pet.delete({ where: { id: Number(req.params.id) } });
     res.json({ message: "Pet excluído com sucesso." });
   } catch (error) {
@@ -236,13 +380,26 @@ app.delete("/pets/:id", async (req, res) => {
 });
 
 // =======================
-// Vacinas (CRUD completo)
+// Vacinas (CRUD completo + protegido + anti-IDOR)
 // =======================
 
 // Criar vacina
-app.post("/vacinas", async (req, res) => {
+app.post("/vacinas", autenticarToken, async (req, res) => {
   try {
-    const { pet_id, nome_vacina, data_aplicacao, data_reforco, veterinario } = req.body;
+    const { pet_id, nome_vacina, data_aplicacao, data_reforco, veterinario } =
+      req.body;
+
+    const pet = await prisma.pet.findUnique({
+      where: { id: Number(pet_id) },
+    });
+    if (!pet) {
+      return res.status(404).json({ error: "Pet não encontrado." });
+    }
+    if (pet.usuario_id !== Number(req.user.id)) {
+      return res
+        .status(403)
+        .json({ error: "Acesso negado: este pet pertence a outro usuário." });
+    }
 
     const novaVacina = await prisma.vacina.create({
       data: {
@@ -262,10 +419,16 @@ app.post("/vacinas", async (req, res) => {
 });
 
 // Listar vacinas de um usuário
-app.get("/vacinas/:usuarioId", async (req, res) => {
+app.get("/vacinas/:usuarioId", autenticarToken, async (req, res) => {
   try {
+    if (Number(req.params.usuarioId) !== Number(req.user.id)) {
+      return res
+        .status(403)
+        .json({ error: "Acesso negado: vacinas pertencem a outro usuário." });
+    }
+
     const vacinas = await prisma.vacina.findMany({
-      where: { pet: { usuario_id: Number(req.params.usuarioId) } },
+      where: { pet: { usuario_id: Number(req.user.id) } },
       include: { pet: { select: { nome: true } } },
     });
     res.json(vacinas);
@@ -276,9 +439,22 @@ app.get("/vacinas/:usuarioId", async (req, res) => {
 });
 
 // Atualizar vacina
-app.put("/vacinas/:id", async (req, res) => {
+app.put("/vacinas/:id", autenticarToken, async (req, res) => {
   try {
     const { nome_vacina, data_aplicacao, data_reforco, veterinario } = req.body;
+
+    const vacinaExistente = await prisma.vacina.findUnique({
+      where: { id: Number(req.params.id) },
+      include: { pet: { select: { usuario_id: true } } },
+    });
+    if (!vacinaExistente) {
+      return res.status(404).json({ error: "Vacina não encontrada." });
+    }
+    if (vacinaExistente.pet.usuario_id !== Number(req.user.id)) {
+      return res
+        .status(403)
+        .json({ error: "Acesso negado: esta vacina pertence a outro usuário." });
+    }
 
     const vacinaAtualizada = await prisma.vacina.update({
       where: { id: Number(req.params.id) },
@@ -298,8 +474,21 @@ app.put("/vacinas/:id", async (req, res) => {
 });
 
 // Deletar vacina
-app.delete("/vacinas/:id", async (req, res) => {
+app.delete("/vacinas/:id", autenticarToken, async (req, res) => {
   try {
+    const vacinaExistente = await prisma.vacina.findUnique({
+      where: { id: Number(req.params.id) },
+      include: { pet: { select: { usuario_id: true } } },
+    });
+    if (!vacinaExistente) {
+      return res.status(404).json({ error: "Vacina não encontrada." });
+    }
+    if (vacinaExistente.pet.usuario_id !== Number(req.user.id)) {
+      return res
+        .status(403)
+        .json({ error: "Acesso negado: esta vacina pertence a outro usuário." });
+    }
+
     await prisma.vacina.delete({ where: { id: Number(req.params.id) } });
     res.json({ message: "Vacina excluída com sucesso." });
   } catch (error) {

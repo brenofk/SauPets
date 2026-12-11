@@ -22,7 +22,7 @@ type ConfigRouteProp = RouteProp<RootStackParamList, "TelaConfiguracao">;
 export default function TelaConfiguracao() {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<ConfigRouteProp>();
-  const { user, signOut } = useContext(AuthContext);
+  const { user, signOut, authFetch } = useContext(AuthContext);
   const [excluindo, setExcluindo] = useState(false);
   const [confirmarExclusaoVisible, setConfirmarExclusaoVisible] =
     useState(false);
@@ -64,9 +64,14 @@ export default function TelaConfiguracao() {
       if (!user?.id) return;
       setExcluindo(true);
 
-      const response = await fetch(`${API_URL}/usuarios/${user.id}`, {
+      const response = await authFetch(`${API_URL}/usuarios/${user.id}`, {
         method: "DELETE",
       });
+
+      if (response.status === 401 || response.status === 403) {
+        setConfirmarExclusaoVisible(false);
+        return;
+      }
 
       if (response.ok) {
         setConfirmarExclusaoVisible(false);

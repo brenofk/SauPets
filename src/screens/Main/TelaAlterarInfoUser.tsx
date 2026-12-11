@@ -63,7 +63,7 @@ function avaliarForcaSenha(senha: string) {
 
 export default function TelaAlterarInfoUser() {
   const navigation = useNavigation<NavigationProps>();
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, authFetch } = useAuth();
 
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
@@ -83,9 +83,14 @@ export default function TelaAlterarInfoUser() {
   useEffect(() => {
     if (!user?.id) return;
 
-    fetch(`${API_URL}/usuarios/${user.id}`)
-      .then((res) => res.json())
+    authFetch(`${API_URL}/usuarios/${user.id}`)
+      .then(async (res) => {
+        if (res.status === 401 || res.status === 403) return null;
+        if (!res.ok) throw new Error("Erro ao carregar usuário");
+        return res.json();
+      })
       .then((data) => {
+        if (!data) return;
         setNome(data.nome || "");
         setEmail(data.email || "");
         setTelefone(data.telefone || "");
@@ -95,7 +100,7 @@ export default function TelaAlterarInfoUser() {
         setErro(true);
         setMensagemErro("Não foi possível carregar seus dados.");
       });
-  }, [user]);
+  }, [user, authFetch]);
 
   // Atualiza as informações do usuário
   const handleSalvar = async () => {
@@ -129,18 +134,21 @@ export default function TelaAlterarInfoUser() {
         payload.senha = senha;
       }
 
-      const response = await fetch(`${API_URL}/usuarios/${user?.id}`, {
+      const response = await authFetch(`${API_URL}/usuarios/${user?.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
 
+      if (response.status === 401 || response.status === 403) return;
+
       if (response.ok) {
+        const updatedData = await response.json().catch(() => ({}));
         await updateUser({
           name: nome.trim(),
           email: email.trim(),
           telefone: telefone.trim(),
-          cpf: cpf.trim(),
+          cpf: updatedData.cpf || cpf.trim(),
         });
         setModalSucessoVisible(true);
       } else {

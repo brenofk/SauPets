@@ -25,7 +25,7 @@ type CadastroPetRouteProp = RouteProp<RootStackParamList, "TelaCadastroPet">;
 const TelaCadastroPet = () => {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<CadastroPetRouteProp>();
-  const { user } = useContext(AuthContext);
+  const { user, authFetch } = useContext(AuthContext);
 
   const handleVoltar = () => {
     if (route.params?.abrirMenuAoVoltar) {
@@ -132,11 +132,13 @@ const TelaCadastroPet = () => {
 
     try {
       setLoading(true);
-      const response = await fetch(`${API_URL}/pets`, {
+      const response = await authFetch(`${API_URL}/pets`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(novoPet),
       });
+
+      if (response.status === 401 || response.status === 403) return;
 
       if (!response.ok) throw new Error("Erro ao cadastrar pet");
 
