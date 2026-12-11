@@ -61,7 +61,8 @@ type Props = {
 export default function Dashboard({ navigation, route }: Props) {
   const { user, signOut, authFetch } = useContext(AuthContext);
   const { width } = useWindowDimensions();
-  const isDesktop = width >= 768;
+  const isTabletOrDesktop = width >= 768;
+  const isDesktop = width >= 1024;
 
   const [stats, setStats] = useState<Stats>({
     totalPets: 0,
@@ -148,6 +149,7 @@ export default function Dashboard({ navigation, route }: Props) {
   // Menu lateral
   // =========================
   const openMenu = () => {
+    if (isDesktop) return;
     setMenuVisible(true);
     Animated.timing(slideAnim, {
       toValue: 0,
@@ -157,6 +159,7 @@ export default function Dashboard({ navigation, route }: Props) {
   };
 
   const closeMenu = () => {
+    if (isDesktop) return;
     Animated.timing(slideAnim, {
       toValue: -300,
       duration: 250,
@@ -219,10 +222,12 @@ export default function Dashboard({ navigation, route }: Props) {
     useCallback(() => {
       fetchDashboardData();
       if (route?.params?.abrirMenuAoVoltar) {
-        openMenu();
+        if (!isDesktop) {
+          openMenu();
+        }
         navigation.setParams({ abrirMenuAoVoltar: undefined });
       }
-    }, [fetchDashboardData, route?.params?.abrirMenuAoVoltar])
+    }, [fetchDashboardData, route?.params?.abrirMenuAoVoltar, isDesktop])
   );
 
   // =========================
@@ -385,18 +390,60 @@ export default function Dashboard({ navigation, route }: Props) {
 
   const statCardResponsiveStyle = [
     styles.statCard,
-    isDesktop && styles.statCardDesktop,
+    isTabletOrDesktop && styles.statCardDesktop,
   ];
+
+  const menuLateralElement = (
+    <MenuLateral
+      visible={menuVisible}
+      slideAnim={slideAnim}
+      onClose={closeMenu}
+      user={user}
+      totalPets={stats.totalPets}
+      permanente={isDesktop}
+      onNavigateInicio={closeMenu}
+      onNavigateCadastroPet={() => {
+        closeMenu();
+        navigation.navigate("TelaCadastroPet", {
+          abrirMenuAoVoltar: !isDesktop,
+        });
+      }}
+      onNavigateCadastroVacina={() => {
+        closeMenu();
+        navigation.navigate("TelaCadastroVacinas", {
+          abrirMenuAoVoltar: !isDesktop,
+        });
+      }}
+      onNavigateConfiguracoes={() => {
+        closeMenu();
+        navigation.navigate("TelaConfiguracao", {
+          abrirMenuAoVoltar: !isDesktop,
+        });
+      }}
+      onOpenSobre={() => {
+        closeMenu();
+        setSobreModalVisible(true);
+      }}
+      onLogout={async () => {
+        closeMenu();
+        await handleLogout();
+      }}
+    />
+  );
 
   // =========================
   // JSX
   // =========================
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, isDesktop && styles.screenDesktop]}>
+      {/* No Desktop, o menu lateral fica fixo à esquerda */}
+      {isDesktop && menuLateralElement}
+
       <ScrollView
+        style={{ flex: 1 }}
         contentContainerStyle={[
           styles.container,
-          isDesktop && styles.containerDesktop,
+          isTabletOrDesktop && styles.containerDesktop,
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -411,12 +458,15 @@ export default function Dashboard({ navigation, route }: Props) {
               {user?.name || user?.email || "Usuário"}
             </Text>
           </View>
-          <TouchableOpacity style={styles.menuButton} onPress={openMenu}>
-            <Ionicons name="menu-outline" size={26} color={COLORS.textPrimary} />
-          </TouchableOpacity>
+
+          {!isDesktop && (
+            <TouchableOpacity style={styles.menuButton} onPress={openMenu}>
+              <Ionicons name="menu-outline" size={26} color={COLORS.textPrimary} />
+            </TouchableOpacity>
+          )}
         </View>
 
-        {/* Estatísticas (Grid 2x2 no mobile, 4 colunas no desktop) */}
+        {/* Estatísticas (Grid 2x2 no mobile, 4 colunas no tablet/desktop) */}
         {loadingStats ? (
           <View style={styles.loadingBox}>
             <ActivityIndicator size="large" color={COLORS.primary} />
@@ -592,37 +642,8 @@ export default function Dashboard({ navigation, route }: Props) {
       />
 
       {/* ============================================ */}
-      {/* Menu lateral */}
-      <MenuLateral
-        visible={menuVisible}
-        slideAnim={slideAnim}
-        onClose={closeMenu}
-        user={user}
-        totalPets={stats.totalPets}
-        onNavigateInicio={closeMenu}
-        onNavigateCadastroPet={() => {
-          closeMenu();
-          navigation.navigate("TelaCadastroPet", { abrirMenuAoVoltar: true });
-        }}
-        onNavigateCadastroVacina={() => {
-          closeMenu();
-          navigation.navigate("TelaCadastroVacinas", {
-            abrirMenuAoVoltar: true,
-          });
-        }}
-        onNavigateConfiguracoes={() => {
-          closeMenu();
-          navigation.navigate("TelaConfiguracao", { abrirMenuAoVoltar: true });
-        }}
-        onOpenSobre={() => {
-          closeMenu();
-          setSobreModalVisible(true);
-        }}
-        onLogout={async () => {
-          closeMenu();
-          await handleLogout();
-        }}
-      />
+      {/* No Mobile / Tablet / iPad, o menu lateral é renderizado como Modal */}
+      {!isDesktop && menuLateralElement}
 
       {/* ============================================ */}
       {/* Modal Sobre o SauPet */}
@@ -937,6 +958,9 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: COLORS.bg,
+  },
+  screenDesktop: {
+    flexDirection: "row",
   },
   container: {
     width: "100%",

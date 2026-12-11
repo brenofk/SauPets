@@ -10,6 +10,7 @@ import {
   Pressable,
   ScrollView,
   Platform,
+  useWindowDimensions,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Svg, { Circle, Ellipse, Path, G } from "react-native-svg";
@@ -27,6 +28,7 @@ type MenuLateralProps = {
   onNavigateConfiguracoes: () => void;
   onOpenSobre: () => void;
   onLogout: () => Promise<void> | void;
+  permanente?: boolean;
 };
 
 function IlustracaoGatinho(): React.ReactElement {
@@ -162,10 +164,190 @@ export function MenuLateral({
   onNavigateConfiguracoes,
   onOpenSobre,
   onLogout,
+  permanente,
 }: MenuLateralProps): React.ReactElement {
+  const { width } = useWindowDimensions();
+  const isDesktop = permanente ?? width >= 1024;
+
   const textoPets =
     totalPets === 1 ? "1 pet cadastrado" : `${totalPets} pets cadastrados`;
 
+  const conteudoMenu = (
+    <ScrollView
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}
+      bounces={false}
+    >
+      {/* Topo: Cabeçalho Ilustrado + Cartão do Tutor + Navegação */}
+      <View>
+        <View style={styles.topBar}>
+          <View style={styles.brandRow}>
+            <IlustracaoGatinho />
+            <View style={styles.brandTextBox}>
+              <Text style={styles.brandTitle}>SauPet</Text>
+              <Text style={styles.brandSubtitle}>
+                Cuidando de quem te faz feliz
+              </Text>
+            </View>
+          </View>
+
+          {!isDesktop && (
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={onClose}
+              style={styles.closeBtn}
+              accessibilityLabel="Fechar menu"
+            >
+              <Ionicons
+                name="close-outline"
+                size={22}
+                color={COLORS.textSecondary}
+              />
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {/* Cartão do Tutor */}
+        <View style={styles.tutorCard}>
+          <View style={styles.tutorTopRow}>
+            <View style={styles.tutorAvatar}>
+              <Ionicons
+                name="person-outline"
+                size={20}
+                color={COLORS.primary}
+              />
+            </View>
+            <View style={styles.tutorInfo}>
+              <Text style={styles.tutorName} numberOfLines={1}>
+                {user?.name || "Tutor"}
+              </Text>
+              {!!user?.email && (
+                <Text style={styles.tutorEmail} numberOfLines={1}>
+                  {user.email}
+                </Text>
+              )}
+            </View>
+          </View>
+
+          <View style={styles.petsBadge}>
+            <Ionicons name="paw-outline" size={13} color={COLORS.primary} />
+            <Text style={styles.petsBadgeText}>{textoPets}</Text>
+          </View>
+        </View>
+
+        {/* Seção Navegação */}
+        <Text style={styles.sectionTitle}>Navegação</Text>
+
+        <TouchableOpacity
+          activeOpacity={0.75}
+          style={[styles.menuItem, styles.menuItemActive]}
+          onPress={onNavigateInicio}
+        >
+          <View style={[styles.iconBox, styles.iconBoxActive]}>
+            <Ionicons name="home-outline" size={18} color={COLORS.surface} />
+          </View>
+          <View style={styles.menuTextCol}>
+            <Text style={[styles.menuItemText, styles.menuItemTextActive]}>
+              Início
+            </Text>
+            <Text style={styles.menuItemSub}>Painel principal</Text>
+          </View>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          activeOpacity={0.75}
+          style={styles.menuItem}
+          onPress={onNavigateCadastroPet}
+        >
+          <View style={styles.iconBox}>
+            <Ionicons name="paw-outline" size={18} color={COLORS.primary} />
+          </View>
+          <View style={styles.menuTextCol}>
+            <Text style={styles.menuItemText}>Cadastrar Pet</Text>
+            <Text style={styles.menuItemSub}>Adicionar novo pet</Text>
+          </View>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          activeOpacity={0.75}
+          style={styles.menuItem}
+          onPress={onNavigateCadastroVacina}
+        >
+          <View style={styles.iconBox}>
+            <Ionicons
+              name="medkit-outline"
+              size={18}
+              color={COLORS.primary}
+            />
+          </View>
+          <View style={styles.menuTextCol}>
+            <Text style={styles.menuItemText}>Nova Vacina</Text>
+            <Text style={styles.menuItemSub}>Carteira Vacinal</Text>
+          </View>
+        </TouchableOpacity>
+      </View>
+
+      {/* Rodapé: Conta e Sistema */}
+      <View style={styles.bottomSection}>
+        <View style={styles.divider} />
+        <Text style={styles.sectionTitle}>Conta e Sistema</Text>
+
+        <TouchableOpacity
+          activeOpacity={0.75}
+          style={styles.menuItem}
+          onPress={onNavigateConfiguracoes}
+        >
+          <View style={styles.iconBox}>
+            <Ionicons
+              name="settings-outline"
+              size={18}
+              color={COLORS.textPrimary}
+            />
+          </View>
+          <Text style={styles.menuItemText}>Configurações</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          activeOpacity={0.75}
+          style={styles.menuItem}
+          onPress={onOpenSobre}
+        >
+          <View style={styles.iconBox}>
+            <Ionicons
+              name="information-circle-outline"
+              size={18}
+              color={COLORS.textPrimary}
+            />
+          </View>
+          <Text style={styles.menuItemText}>Sobre o SauPet</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          activeOpacity={0.75}
+          style={[styles.menuItem, styles.logoutItem]}
+          onPress={onLogout}
+        >
+          <View style={[styles.iconBox, styles.iconBoxDanger]}>
+            <Ionicons
+              name="log-out-outline"
+              size={18}
+              color={COLORS.danger}
+            />
+          </View>
+          <Text style={[styles.menuItemText, { color: COLORS.danger }]}>
+            Sair
+          </Text>
+        </TouchableOpacity>
+      </View>
+    </ScrollView>
+  );
+
+  // Modo Desktop / Notebook: barra lateral permanente
+  if (isDesktop) {
+    return <View style={styles.permanentSidebar}>{conteudoMenu}</View>;
+  }
+
+  // Modo Mobile / Tablet / iPad: drawer deslizante em Modal
   return (
     <Modal
       transparent
@@ -177,176 +359,7 @@ export function MenuLateral({
       <Animated.View
         style={[styles.sideMenu, { transform: [{ translateX: slideAnim }] }]}
       >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          bounces={false}
-        >
-          {/* Topo: Cabeçalho Ilustrado + Cartão do Tutor + Navegação */}
-          <View>
-            {/* Botão Fechar */}
-            <View style={styles.topBar}>
-              <View style={styles.brandRow}>
-                <IlustracaoGatinho />
-                <View style={styles.brandTextBox}>
-                  <Text style={styles.brandTitle}>SauPet</Text>
-                  <Text style={styles.brandSubtitle}>
-                    Cuidando de quem te faz feliz
-                  </Text>
-                </View>
-              </View>
-
-              <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={onClose}
-                style={styles.closeBtn}
-                accessibilityLabel="Fechar menu"
-              >
-                <Ionicons
-                  name="close-outline"
-                  size={22}
-                  color={COLORS.textSecondary}
-                />
-              </TouchableOpacity>
-            </View>
-
-            {/* Cartão do Tutor */}
-            <View style={styles.tutorCard}>
-              <View style={styles.tutorTopRow}>
-                <View style={styles.tutorAvatar}>
-                  <Ionicons
-                    name="person-outline"
-                    size={20}
-                    color={COLORS.primary}
-                  />
-                </View>
-                <View style={styles.tutorInfo}>
-                  <Text style={styles.tutorName} numberOfLines={1}>
-                    {user?.name || "Tutor"}
-                  </Text>
-                  {!!user?.email && (
-                    <Text style={styles.tutorEmail} numberOfLines={1}>
-                      {user.email}
-                    </Text>
-                  )}
-                </View>
-              </View>
-
-              <View style={styles.petsBadge}>
-                <Ionicons
-                  name="paw-outline"
-                  size={13}
-                  color={COLORS.primary}
-                />
-                <Text style={styles.petsBadgeText}>{textoPets}</Text>
-              </View>
-            </View>
-
-            {/* Seção Navegação */}
-            <Text style={styles.sectionTitle}>Navegação</Text>
-
-            <TouchableOpacity
-              activeOpacity={0.75}
-              style={[styles.menuItem, styles.menuItemActive]}
-              onPress={onNavigateInicio}
-            >
-              <View style={[styles.iconBox, styles.iconBoxActive]}>
-                <Ionicons name="home-outline" size={18} color={COLORS.surface} />
-              </View>
-              <View style={styles.menuTextCol}>
-                <Text style={[styles.menuItemText, styles.menuItemTextActive]}>
-                  Início
-                </Text>
-                <Text style={styles.menuItemSub}>Painel principal</Text>
-              </View>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.75}
-              style={styles.menuItem}
-              onPress={onNavigateCadastroPet}
-            >
-              <View style={styles.iconBox}>
-                <Ionicons name="paw-outline" size={18} color={COLORS.primary} />
-              </View>
-              <View style={styles.menuTextCol}>
-                <Text style={styles.menuItemText}>Cadastrar Pet</Text>
-                <Text style={styles.menuItemSub}>Adicionar novo pet</Text>
-              </View>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.75}
-              style={styles.menuItem}
-              onPress={onNavigateCadastroVacina}
-            >
-              <View style={styles.iconBox}>
-                <Ionicons
-                  name="medkit-outline"
-                  size={18}
-                  color={COLORS.primary}
-                />
-              </View>
-              <View style={styles.menuTextCol}>
-                <Text style={styles.menuItemText}>Nova Vacina</Text>
-                <Text style={styles.menuItemSub}>Carteira Vacinal</Text>
-              </View>
-            </TouchableOpacity>
-          </View>
-
-          {/* Rodapé: Conta e Sistema */}
-          <View style={styles.bottomSection}>
-            <View style={styles.divider} />
-            <Text style={styles.sectionTitle}>Conta e Sistema</Text>
-
-            <TouchableOpacity
-              activeOpacity={0.75}
-              style={styles.menuItem}
-              onPress={onNavigateConfiguracoes}
-            >
-              <View style={styles.iconBox}>
-                <Ionicons
-                  name="settings-outline"
-                  size={18}
-                  color={COLORS.textPrimary}
-                />
-              </View>
-              <Text style={styles.menuItemText}>Configurações</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.75}
-              style={styles.menuItem}
-              onPress={onOpenSobre}
-            >
-              <View style={styles.iconBox}>
-                <Ionicons
-                  name="information-circle-outline"
-                  size={18}
-                  color={COLORS.textPrimary}
-                />
-              </View>
-              <Text style={styles.menuItemText}>Sobre o SauPet</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.75}
-              style={[styles.menuItem, styles.logoutItem]}
-              onPress={onLogout}
-            >
-              <View style={[styles.iconBox, styles.iconBoxDanger]}>
-                <Ionicons
-                  name="log-out-outline"
-                  size={18}
-                  color={COLORS.danger}
-                />
-              </View>
-              <Text style={[styles.menuItemText, { color: COLORS.danger }]}>
-                Sair
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
+        {conteudoMenu}
       </Animated.View>
     </Modal>
   );
@@ -356,6 +369,16 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: "rgba(15, 23, 42, 0.45)",
+  },
+  permanentSidebar: {
+    width: 280,
+    backgroundColor: COLORS.surface,
+    borderRightWidth: 1,
+    borderRightColor: COLORS.border,
+    paddingTop: 24,
+    paddingBottom: 20,
+    paddingHorizontal: 18,
+    height: "100%",
   },
   sideMenu: {
     position: "absolute",
