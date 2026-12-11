@@ -23,6 +23,7 @@ import { COLORS } from "../../estilos/cores";
 import { SeletorData } from "../../components/SeletorData";
 import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
 import { LayoutPrincipal } from "../../components/LayoutPrincipal";
+import { agendarLembretesVacina } from "../../services/notificacoes";
 
 type VacinasScreenNavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -39,6 +40,13 @@ type PetItem = {
   nome: string;
   tipo?: string;
 };
+
+const OPCOES_LEMBRETE = [
+  { label: "No dia", dias: 0 },
+  { label: "1 dia antes", dias: 1 },
+  { label: "3 dias antes", dias: 3 },
+  { label: "7 dias antes", dias: 7 },
+];
 
 export default function TelaCadastroVacinas({ navigation, route }: Props) {
   const handleVoltar = (isDesktop: boolean) => {
@@ -59,6 +67,7 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
   const [vacina, setVacina] = useState("");
   const [dataAplicacao, setDataAplicacao] = useState("");
   const [dataReforco, setDataReforco] = useState("");
+  const [diasAntecedencia, setDiasAntecedencia] = useState<number>(3);
   const [veterinario, setVeterinario] = useState("");
   const [loading, setLoading] = useState(false);
   const [carregandoPets, setCarregandoPets] = useState(true);
@@ -91,7 +100,6 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
     setFeedback({ visible: true, tipo, titulo, mensagem, voltarAoFechar });
   };
 
-  // Buscar pets do usuário logado
   const fetchPets = useCallback(async () => {
     if (!user) {
       setCarregandoPets(false);
@@ -138,7 +146,6 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
     }
   };
 
-  // Função para salvar vacina
   const handleSalvar = async () => {
     const novosErros: { pet?: string; vacina?: string; data?: string } = {};
 
@@ -177,17 +184,30 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
         throw new Error(data.error || data.message || "Erro ao cadastrar vacina");
       }
 
+      if (data?.id && novaVacina.data_reforco) {
+        await agendarLembretesVacina({
+          vacinaId: data.id,
+          nomeVacina: novaVacina.nome_vacina,
+          nomePet: petSelecionado?.nome || "seu pet",
+          dataReforco: novaVacina.data_reforco,
+          diasAntecedencia,
+        });
+      }
+
       setSelectedPetId("");
       setVacina("");
       setDataAplicacao("");
       setDataReforco("");
+      setDiasAntecedencia(3);
       setVeterinario("");
       setErros({});
 
       mostrarFeedback(
         "sucesso",
         "Sucesso!",
-        "Vacina criada com sucesso!",
+        novaVacina.data_reforco
+          ? "Vacina cadastrada e lembrete agendado com sucesso!"
+          : "Vacina criada com sucesso!",
         true
       );
     } catch (error) {
@@ -246,7 +266,6 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
           </View>
         )}
       >
-        {/* Formulário em Card */}
         <View style={styles.card}>
           {carregandoPets ? (
             <View style={styles.loadingBox}>
@@ -255,7 +274,6 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
             </View>
           ) : (
             <>
-              {/* Pet */}
               <Text style={styles.label}>
                 Selecione o pet <Text style={styles.required}>*</Text>
               </Text>
@@ -333,7 +351,6 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
               )}
               {erros.pet && <Text style={styles.erroTexto}>{erros.pet}</Text>}
 
-              {/* Nome da Vacina */}
               <Text style={styles.label}>
                 Nome da vacina <Text style={styles.required}>*</Text>
               </Text>
@@ -351,7 +368,6 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
                 <Text style={styles.erroTexto}>{erros.vacina}</Text>
               )}
 
-              {/* Data de Aplicação */}
               <Text style={styles.label}>
                 Data de aplicação <Text style={styles.required}>*</Text>
               </Text>
@@ -367,7 +383,6 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
               />
               {erros.data && <Text style={styles.erroTexto}>{erros.data}</Text>}
 
-              {/* Data de Reforço */}
               <Text style={styles.label}>
                 Data de reforço <Text style={styles.optional}>(opcional)</Text>
               </Text>
@@ -378,7 +393,55 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
                 containerStyle={{ marginBottom: 14 }}
               />
 
-              {/* Veterinário */}
+              {Boolean(dataReforco) && (
+                <View style={styles.lembreteBox}>
+                  <View style={styles.lembreteHeader}>
+                    <Ionicons
+                      name="notifications-outline"
+                      size={16}
+                      color={COLORS.primary}
+                    />
+                    <Text style={styles.lembreteTitle}>
+                      Quando lembrar no celular?
+                    </Text>
+                  </View>
+                  <View style={styles.lembreteChipsRow}>
+                    {OPCOES_LEMBRETE.map((opcao) => {
+                      const ativo = diasAntecedencia === opcao.dias;
+                      return (
+                        <TouchableOpacity
+                          key={opcao.dias}
+                          activeOpacity={0.8}
+                          style={[
+                            styles.lembreteChip,
+                            ativo && styles.lembreteChipAtivo,
+                          ]}
+                          onPress={() => setDiasAntecedencia(opcao.dias)}
+                        >
+                          <Text
+                            style={[
+                              styles.lembreteChipText,
+                              ativo && styles.lembreteChipTextAtivo,
+                            ]}
+                          >
+                            {opcao.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                  <Text style={styles.lembreteHint}>
+                    {diasAntecedencia === 0
+                      ? "Você receberá um alerta às 09:00 no dia do reforço."
+                      : `Você receberá um alerta ${
+                          diasAntecedencia === 1
+                            ? "1 dia antes"
+                            : `${diasAntecedencia} dias antes`
+                        } e outro no dia às 09:00.`}
+                  </Text>
+                </View>
+              )}
+
               <Text style={styles.label}>
                 Veterinário <Text style={styles.optional}>(opcional)</Text>
               </Text>
@@ -390,7 +453,6 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
                 onChangeText={setVeterinario}
               />
 
-              {/* Botão Principal */}
               <TouchableOpacity
                 style={[styles.primaryButton, loading && { opacity: 0.7 }]}
                 onPress={handleSalvar}
@@ -414,7 +476,6 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
         </View>
       </LayoutPrincipal>
 
-      {/* Modal de Seleção de Pet */}
       <Modal
         visible={petModalVisible}
         transparent
@@ -715,6 +776,55 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "700",
     color: COLORS.primary,
+  },
+  lembreteBox: {
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 14,
+  },
+  lembreteHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 10,
+  },
+  lembreteTitle: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: COLORS.textPrimary,
+  },
+  lembreteChipsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginBottom: 8,
+  },
+  lembreteChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+  },
+  lembreteChipAtivo: {
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.primaryLight,
+  },
+  lembreteChipText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: COLORS.textSecondary,
+  },
+  lembreteChipTextAtivo: {
+    color: COLORS.primary,
+  },
+  lembreteHint: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
   },
   modalOverlay: {
     flex: 1,

@@ -1,14 +1,21 @@
 // src/screens/Main/TelaConfiguracao.tsx
-import React, { useContext, useState } from "react";
+import React, { useContext, useState, useCallback } from "react";
 import {
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
+  Switch,
+  Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
+import {
+  useNavigation,
+  useRoute,
+  RouteProp,
+  useFocusEffect,
+} from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../../routes/AppRoutes";
 import { AuthContext } from "../../contexts/AuthContext";
@@ -16,6 +23,13 @@ import { API_URL } from "../../config/config";
 import { COLORS } from "../../estilos/cores";
 import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
 import { LayoutPrincipal } from "../../components/LayoutPrincipal";
+import {
+  isLembretesAtivos,
+  setLembretesAtivos,
+  enviarNotificacaoTeste,
+  sincronizarLembretesVacinas,
+  solicitarPermissaoNotificacoes,
+} from "../../services/notificacoes";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type ConfigRouteProp = RouteProp<RootStackParamList, "TelaConfiguracao">;
@@ -25,6 +39,8 @@ export default function TelaConfiguracao() {
   const route = useRoute<ConfigRouteProp>();
   const { user, signOut, authFetch } = useContext(AuthContext);
   const [excluindo, setExcluindo] = useState(false);
+  const [lembretesAtivos, setLembretesAtivosState] = useState(true);
+  const [testandoNotificacao, setTestandoNotificacao] = useState(false);
   const [confirmarExclusaoVisible, setConfirmarExclusaoVisible] =
     useState(false);
   const [feedback, setFeedback] = useState<{
@@ -39,6 +55,99 @@ export default function TelaConfiguracao() {
     titulo: "",
     mensagem: "",
   });
+
+  useFocusEffect(
+    useCallback(() => {
+      let ativo = true;
+      isLembretesAtivos().then((val) => {
+        if (ativo) setLembretesAtivosState(val);
+      });
+      return () => {
+        ativo = false;
+      };
+    }, [])
+  );
+
+  const handleToggleLembretes = async (novoValor: boolean) => {
+    if (Platform.OS === "web") {
+      setFeedback({
+        visible: true,
+        tipo: "erro",
+        titulo: "Disponível no celular",
+        mensagem:
+          "As notificações locais de lembrete funcionam nos aplicativos Android e iOS.",
+      });
+      return;
+    }
+
+    if (novoValor) {
+      const permitido = await solicitarPermissaoNotificacoes();
+      if (!permitido) {
+        setFeedback({
+          visible: true,
+          tipo: "erro",
+          titulo: "Permissão necessária",
+          mensagem:
+            "Ative as notificações do SauPet nas configurações do seu aparelho para receber lembretes.",
+        });
+        return;
+      }
+    }
+
+    setLembretesAtivosState(novoValor);
+    await setLembretesAtivos(novoValor);
+
+    if (novoValor && user?.id) {
+      try {
+        const res = await authFetch(`${API_URL}/vacinas/${user.id}`);
+        if (res.ok) {
+          const vacinas = await res.json();
+          if (Array.isArray(vacinas)) {
+            await sincronizarLembretesVacinas(vacinas);
+          }
+        }
+      } catch (error) {
+        console.error("Erro ao sincronizar lembretes:", error);
+      }
+    }
+  };
+
+  const handleTestarNotificacao = async () => {
+    if (Platform.OS === "web") {
+      setFeedback({
+        visible: true,
+        tipo: "erro",
+        titulo: "Disponível no celular",
+        mensagem:
+          "Abra o SauPet pelo Expo Go no Android ou iOS para testar as notificações no aparelho.",
+      });
+      return;
+    }
+
+    try {
+      setTestandoNotificacao(true);
+      const enviado = await enviarNotificacaoTeste();
+      if (enviado) {
+        setFeedback({
+          visible: true,
+          tipo: "sucesso",
+          titulo: "Teste agendado!",
+          mensagem:
+            "Você receberá uma notificação de teste no celular em 5 segundos.",
+        });
+      } else {
+        setFeedback({
+          visible: true,
+          tipo: "erro",
+          titulo: "Permissão negada",
+          mensagem:
+            "Não foi possível agendar o teste. Verifique se as notificações estão liberadas no aparelho.",
+        });
+      }
+    } finally {
+      setTestandoNotificacao(false);
+    }
+  };
 
   const handleVoltar = (isDesktop: boolean) => {
     if (route.params?.abrirMenuAoVoltar && !isDesktop) {
@@ -135,7 +244,7 @@ export default function TelaConfiguracao() {
               <View style={styles.headerTextGroup}>
                 <Text style={styles.headerText}>Configurações</Text>
                 <Text style={styles.headerSubtitle}>
-                  Gerencie os dados da sua conta
+                  Gerencie os dados da sua conta e notificações
                 </Text>
               </View>
               {!isDesktop && (
@@ -150,6 +259,77 @@ export default function TelaConfiguracao() {
                   />
                 </TouchableOpacity>
               )}
+            </View>
+
+            {/* Card Notificações */}
+            <View style={styles.card}>
+              <Text style={styles.cardSectionTitle}>Notificações</Text>
+
+              <View style={styles.optionButton}>
+                <View
+                  style={[
+                    styles.optionIconBox,
+                    { backgroundColor: COLORS.primaryLight },
+                  ]}
+                >
+                  <Ionicons
+                    name="notifications-outline"
+                    size={20}
+                    color={COLORS.primary}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.optionText}>Lembretes de vacinas</Text>
+                  <Text style={styles.optionSubtext}>
+                    Alertas automáticos antes e no dia do reforço
+                  </Text>
+                </View>
+                <Switch
+                  value={lembretesAtivos}
+                  onValueChange={handleToggleLembretes}
+                  trackColor={{
+                    false: COLORS.border,
+                    true: COLORS.primaryLight,
+                  }}
+                  thumbColor={
+                    lembretesAtivos ? COLORS.primary : COLORS.textSecondary
+                  }
+                />
+              </View>
+
+              <TouchableOpacity
+                style={[styles.optionButton, styles.lastOptionButton]}
+                onPress={handleTestarNotificacao}
+                disabled={testandoNotificacao || excluindo}
+              >
+                <View
+                  style={[
+                    styles.optionIconBox,
+                    { backgroundColor: COLORS.infoLight },
+                  ]}
+                >
+                  {testandoNotificacao ? (
+                    <ActivityIndicator size="small" color={COLORS.info} />
+                  ) : (
+                    <Ionicons
+                      name="paper-plane-outline"
+                      size={20}
+                      color={COLORS.info}
+                    />
+                  )}
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.optionText}>Testar notificação</Text>
+                  <Text style={styles.optionSubtext}>
+                    Dispara um lembrete de exemplo em 5 segundos
+                  </Text>
+                </View>
+                <Ionicons
+                  name="chevron-forward"
+                  size={18}
+                  color={COLORS.textSecondary}
+                />
+              </TouchableOpacity>
             </View>
 
             {/* Card Conta */}
@@ -317,6 +497,14 @@ const styles = StyleSheet.create({
     elevation: 2,
     marginBottom: 16,
   },
+  cardSectionTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: COLORS.textSecondary,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    marginBottom: 6,
+  },
   accountSummary: {
     flexDirection: "row",
     alignItems: "center",
@@ -370,6 +558,11 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "600",
     color: COLORS.textPrimary,
+  },
+  optionSubtext: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    marginTop: 2,
   },
   secondaryButton: {
     flexDirection: "row",

@@ -4,6 +4,11 @@ import { SeletorData } from "../../components/SeletorData";
 import { MenuLateral } from "../../components/MenuLateral";
 import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
 import {
+  agendarLembretesVacina,
+  cancelarLembretesVacina,
+  sincronizarLembretesVacinas,
+} from "../../services/notificacoes";
+import {
   View,
   Text,
   StyleSheet,
@@ -190,6 +195,16 @@ export default function Dashboard({ navigation, route }: Props) {
       const vacinasData: Vacina[] = Array.isArray(vacinasDataRaw) ? vacinasDataRaw : [];
       setVacinas(vacinasData);
 
+      // Sincroniza notificações agendadas no aparelho
+      await sincronizarLembretesVacinas(
+        vacinasData.map((v) => ({
+          id: v.id,
+          nome_vacina: v.nome_vacina,
+          data_reforco: v.data_reforco,
+          pet: v.pet ? { nome: v.pet.nome } : undefined,
+        }))
+      );
+
       // Estatísticas
       const today = new Date();
       const in30Days = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
@@ -314,13 +329,14 @@ export default function Dashboard({ navigation, route }: Props) {
   const saveEditedVacina = async () => {
     if (!selectedVacina) return;
     try {
+      const vacinaEditando = selectedVacina;
       const payload = {
         nome_vacina: editedNomeVacina,
         data_aplicacao: editedDataAplicacao || null,
         data_reforco: editedDataReforco || null,
         veterinario: editedVeterinario || null,
       };
-      const res = await authFetch(`${API_URL}/vacinas/${selectedVacina.id}`, {
+      const res = await authFetch(`${API_URL}/vacinas/${vacinaEditando.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -330,6 +346,18 @@ export default function Dashboard({ navigation, route }: Props) {
         return;
       }
       if (!res.ok) throw new Error("Erro ao atualizar vacina");
+
+      if (payload.data_reforco) {
+        await agendarLembretesVacina({
+          vacinaId: vacinaEditando.id,
+          nomeVacina: payload.nome_vacina,
+          nomePet: vacinaEditando.pet?.nome || "seu pet",
+          dataReforco: payload.data_reforco,
+        });
+      } else {
+        await cancelarLembretesVacina(vacinaEditando.id);
+      }
+
       setEditVacinaModalVisible(false);
       setSelectedVacina(null);
       await fetchDashboardData();
@@ -362,6 +390,18 @@ export default function Dashboard({ navigation, route }: Props) {
         return;
       }
       if (!res.ok) throw new Error("Erro ao excluir");
+
+      if (tipoExcluido === "vacina") {
+        await cancelarLembretesVacina(id);
+      } else if (tipoExcluido === "pet") {
+        const vacinasDoPet = vacinas.filter(
+          (v) => Number(v.pet_id) === Number(id)
+        );
+        for (const v of vacinasDoPet) {
+          await cancelarLembretesVacina(v.id);
+        }
+      }
+
       setConfirmModalVisible(false);
       setConfirmItem(null);
       setConfirmType(null);
