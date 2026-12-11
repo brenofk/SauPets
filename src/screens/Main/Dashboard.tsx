@@ -15,6 +15,7 @@ import {
   Pressable,
   TextInput,
   Platform,
+  useWindowDimensions,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { AuthContext } from "../../contexts/AuthContext";
@@ -59,6 +60,8 @@ type Props = {
 
 export default function Dashboard({ navigation, route }: Props) {
   const { user, signOut, authFetch } = useContext(AuthContext);
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 768;
 
   const [stats, setStats] = useState<Stats>({
     totalPets: 0,
@@ -380,12 +383,23 @@ export default function Dashboard({ navigation, route }: Props) {
     setConfirmType(null);
   };
 
+  const statCardResponsiveStyle = [
+    styles.statCard,
+    isDesktop && styles.statCardDesktop,
+  ];
+
   // =========================
   // JSX
   // =========================
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.container,
+          isDesktop && styles.containerDesktop,
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Cabeçalho */}
         <View style={styles.headerContainer}>
           <View style={styles.avatar}>
@@ -402,14 +416,14 @@ export default function Dashboard({ navigation, route }: Props) {
           </TouchableOpacity>
         </View>
 
-        {/* Estatísticas (Grid 2x2) */}
+        {/* Estatísticas (Grid 2x2 no mobile, 4 colunas no desktop) */}
         {loadingStats ? (
           <View style={styles.loadingBox}>
             <ActivityIndicator size="large" color={COLORS.primary} />
           </View>
         ) : (
           <View style={styles.statsGrid}>
-            <View style={styles.statCard}>
+            <View style={statCardResponsiveStyle}>
               <View style={[styles.statIconBox, { backgroundColor: COLORS.primaryLight }]}>
                 <Ionicons name="paw-outline" size={20} color={COLORS.primary} />
               </View>
@@ -417,7 +431,7 @@ export default function Dashboard({ navigation, route }: Props) {
               <Text style={styles.statLabel}>Meus Pets</Text>
             </View>
 
-            <View style={styles.statCard}>
+            <View style={statCardResponsiveStyle}>
               <View style={[styles.statIconBox, { backgroundColor: COLORS.infoLight }]}>
                 <Ionicons name="medkit-outline" size={20} color={COLORS.info} />
               </View>
@@ -425,7 +439,7 @@ export default function Dashboard({ navigation, route }: Props) {
               <Text style={styles.statLabel}>Vacinas</Text>
             </View>
 
-            <View style={styles.statCard}>
+            <View style={statCardResponsiveStyle}>
               <View style={[styles.statIconBox, { backgroundColor: COLORS.warningLight }]}>
                 <Ionicons name="calendar-outline" size={20} color={COLORS.warning} />
               </View>
@@ -433,7 +447,7 @@ export default function Dashboard({ navigation, route }: Props) {
               <Text style={styles.statLabel}>Próximos 30 dias</Text>
             </View>
 
-            <View style={styles.statCard}>
+            <View style={statCardResponsiveStyle}>
               <View style={[styles.statIconBox, { backgroundColor: COLORS.dangerLight }]}>
                 <Ionicons name="alert-circle-outline" size={20} color={COLORS.danger} />
               </View>
@@ -925,8 +939,15 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.bg,
   },
   container: {
+    width: "100%",
+    maxWidth: 860,
+    alignSelf: "center",
     padding: 20,
     paddingBottom: 40,
+  },
+  containerDesktop: {
+    paddingHorizontal: 32,
+    paddingTop: 28,
   },
   headerContainer: {
     flexDirection: "row",
@@ -989,6 +1010,9 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.04,
     shadowRadius: 6,
     elevation: 2,
+  },
+  statCardDesktop: {
+    width: "23.5%",
   },
   statIconBox: {
     width: 36,
