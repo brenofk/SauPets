@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from "react";
+import React, { useState, useContext, useCallback, useMemo } from "react";
 import {
   View,
   Text,
@@ -9,11 +9,12 @@ import {
   Platform,
   ScrollView,
   KeyboardAvoidingView,
+  Modal,
+  Pressable,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { Picker } from "@react-native-picker/picker";
 import { StackNavigationProp } from "@react-navigation/stack";
-import { RouteProp } from "@react-navigation/native";
+import { RouteProp, useFocusEffect } from "@react-navigation/native";
 import { RootStackParamList } from "../../../types";
 import { AuthContext } from "../../contexts/AuthContext";
 import { API_URL } from "../../config/config";
@@ -58,6 +59,8 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
   const [veterinario, setVeterinario] = useState("");
   const [loading, setLoading] = useState(false);
   const [carregandoPets, setCarregandoPets] = useState(true);
+  const [petModalVisible, setPetModalVisible] = useState(false);
+  const [buscaPet, setBuscaPet] = useState("");
   const [erros, setErros] = useState<{
     pet?: string;
     vacina?: string;
@@ -86,28 +89,45 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
   };
 
   // Buscar pets do usuário logado
-  useEffect(() => {
-    const fetchPets = async () => {
-      if (!user) {
-        setCarregandoPets(false);
-        return;
-      }
+  const fetchPets = useCallback(async () => {
+    if (!user) {
+      setCarregandoPets(false);
+      return;
+    }
 
-      try {
-        const response = await authFetch(`${API_URL}/pets/${user.id}`);
-        if (response.status === 401 || response.status === 403) return;
-        const data = await response.json();
-        setPets(Array.isArray(data) ? data : []);
-      } catch (error) {
-        console.error("Erro ao buscar pets:", error);
-        mostrarFeedback("erro", "Erro", "Não foi possível carregar os pets.");
-      } finally {
-        setCarregandoPets(false);
-      }
-    };
-
-    fetchPets();
+    try {
+      setCarregandoPets(true);
+      const response = await authFetch(`${API_URL}/pets/${user.id}`);
+      if (response.status === 401 || response.status === 403) return;
+      const data = await response.json();
+      setPets(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.error("Erro ao buscar pets:", error);
+      mostrarFeedback("erro", "Erro", "Não foi possível carregar os pets.");
+    } finally {
+      setCarregandoPets(false);
+    }
   }, [user, authFetch]);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchPets();
+    }, [fetchPets])
+  );
+
+  const iconeEspecie = (tipo?: string): keyof typeof Ionicons.glyphMap =>
+    tipo === "Gato" ? "logo-octocat" : "paw-outline";
+
+  const petSelecionado = useMemo(
+    () => pets.find((p) => p.id.toString() === selectedPetId) ?? null,
+    [pets, selectedPetId]
+  );
+
+  const petsFiltrados = useMemo(() => {
+    const termo = buscaPet.trim().toLowerCase();
+    if (!termo) return pets;
+    return pets.filter((p) => p.nome.toLowerCase().includes(termo));
+  }, [pets, buscaPet]);
 
   const limparErro = (campo: "pet" | "vacina" | "data") => {
     if (erros[campo]) {
@@ -219,66 +239,77 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
                 Selecione o pet <Text style={styles.required}>*</Text>
               </Text>
 
-              {pets.length > 0 && pets.length <= 4 && (
-                <View style={styles.chipsWrap}>
-                  {pets.map((pet) => {
-                    const selected = selectedPetId === pet.id.toString();
-                    return (
-                      <TouchableOpacity
-                        key={pet.id}
-                        style={[
-                          styles.petChip,
-                          selected && styles.petChipSelected,
-                          erros.pet && !selected && styles.petChipError,
-                        ]}
-                        onPress={() => {
-                          setSelectedPetId(selected ? "" : pet.id.toString());
-                          limparErro("pet");
-                        }}
-                      >
-                        <Ionicons
-                          name="paw-outline"
-                          size={16}
-                          color={selected ? COLORS.primary : COLORS.textSecondary}
-                        />
-                        <Text
-                          style={[
-                            styles.petChipText,
-                            selected && styles.petChipTextSelected,
-                          ]}
-                        >
-                          {pet.nome}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => {
+                  setBuscaPet("");
+                  setPetModalVisible(true);
+                }}
+                style={[styles.petSelector, erros.pet && styles.inputError]}
+              >
+                <View style={styles.petSelectorLeft}>
+                  <View
+                    style={[
+                      styles.petSelectorBadge,
+                      !petSelecionado && styles.petSelectorBadgeNeutral,
+                    ]}
+                  >
+                    <Ionicons
+                      name={iconeEspecie(petSelecionado?.tipo)}
+                      size={18}
+                      color={
+                        petSelecionado ? COLORS.primary : COLORS.textSecondary
+                      }
+                    />
+                  </View>
+                  <View style={styles.petSelectorTexts}>
+                    <Text
+                      style={[
+                        styles.petSelectorText,
+                        !petSelecionado && styles.petSelectorPlaceholder,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {petSelecionado
+                        ? petSelecionado.nome
+                        : "Selecione um pet..."}
+                    </Text>
+                    {petSelecionado?.tipo ? (
+                      <Text style={styles.petSelectorSub} numberOfLines={1}>
+                        {petSelecionado.tipo}
+                      </Text>
+                    ) : null}
+                  </View>
+                </View>
+
+                <Ionicons
+                  name="chevron-down"
+                  size={20}
+                  color={COLORS.textSecondary}
+                />
+              </TouchableOpacity>
+
+              {pets.length === 0 && (
+                <View style={styles.emptyPetsInline}>
+                  <Text style={styles.emptyPetsInlineText}>
+                    Você ainda não possui pets cadastrados.
+                  </Text>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    style={styles.emptyPetsInlineBtn}
+                    onPress={() => navigation.navigate("TelaCadastroPet")}
+                  >
+                    <Ionicons
+                      name="add-circle-outline"
+                      size={16}
+                      color={COLORS.primary}
+                    />
+                    <Text style={styles.emptyPetsInlineBtnText}>
+                      Cadastrar Pet
+                    </Text>
+                  </TouchableOpacity>
                 </View>
               )}
-
-              <View
-                style={[
-                  styles.pickerWrapper,
-                  erros.pet && styles.inputError,
-                ]}
-              >
-                <Picker
-                  selectedValue={selectedPetId}
-                  onValueChange={(itemValue) => {
-                    setSelectedPetId(itemValue);
-                    limparErro("pet");
-                  }}
-                  style={styles.picker}
-                >
-                  <Picker.Item label="Selecione na lista..." value="" />
-                  {pets.map((pet) => (
-                    <Picker.Item
-                      key={pet.id}
-                      label={pet.nome}
-                      value={pet.id.toString()}
-                    />
-                  ))}
-                </Picker>
-              </View>
               {erros.pet && <Text style={styles.erroTexto}>{erros.pet}</Text>}
 
               {/* Nome da Vacina */}
@@ -362,6 +393,137 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
         </View>
       </ScrollView>
 
+      {/* Modal de Seleção de Pet */}
+      <Modal
+        visible={petModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPetModalVisible(false)}
+      >
+        <Pressable
+          style={styles.modalOverlay}
+          onPress={() => setPetModalVisible(false)}
+        >
+          <Pressable
+            style={styles.modalCard}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Selecionar Pet</Text>
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={() => setPetModalVisible(false)}
+                style={styles.modalCloseBtn}
+              >
+                <Ionicons
+                  name="close"
+                  size={20}
+                  color={COLORS.textSecondary}
+                />
+              </TouchableOpacity>
+            </View>
+
+            {pets.length > 4 && (
+              <View style={styles.searchBox}>
+                <Ionicons
+                  name="search-outline"
+                  size={18}
+                  color={COLORS.textSecondary}
+                />
+                <TextInput
+                  placeholder="Buscar pet pelo nome..."
+                  placeholderTextColor={COLORS.textSecondary}
+                  value={buscaPet}
+                  onChangeText={setBuscaPet}
+                  style={styles.searchInput}
+                />
+              </View>
+            )}
+
+            {pets.length === 0 ? (
+              <View style={styles.modalEmptyBox}>
+                <View style={styles.modalEmptyBadge}>
+                  <Ionicons
+                    name="paw-outline"
+                    size={26}
+                    color={COLORS.primary}
+                  />
+                </View>
+                <Text style={styles.modalEmptyText}>
+                  Você ainda não possui pets cadastrados
+                </Text>
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  style={styles.modalEmptyBtn}
+                  onPress={() => {
+                    setPetModalVisible(false);
+                    navigation.navigate("TelaCadastroPet");
+                  }}
+                >
+                  <Ionicons
+                    name="add-circle-outline"
+                    size={18}
+                    color={COLORS.surface}
+                  />
+                  <Text style={styles.modalEmptyBtnText}>Cadastrar Pet</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <ScrollView
+                style={styles.modalList}
+                showsVerticalScrollIndicator={false}
+              >
+                {petsFiltrados.length === 0 ? (
+                  <Text style={styles.noResultsText}>
+                    Nenhum pet encontrado com "{buscaPet}".
+                  </Text>
+                ) : (
+                  petsFiltrados.map((pet) => {
+                    const selecionado = selectedPetId === pet.id.toString();
+                    return (
+                      <TouchableOpacity
+                        key={pet.id}
+                        activeOpacity={0.75}
+                        style={[
+                          styles.petOption,
+                          selecionado && styles.petOptionSelected,
+                        ]}
+                        onPress={() => {
+                          setSelectedPetId(pet.id.toString());
+                          limparErro("pet");
+                          setPetModalVisible(false);
+                        }}
+                      >
+                        <View style={styles.petOptionIcon}>
+                          <Ionicons
+                            name={iconeEspecie(pet.tipo)}
+                            size={20}
+                            color={COLORS.primary}
+                          />
+                        </View>
+                        <View style={styles.petOptionInfo}>
+                          <Text style={styles.petOptionName}>{pet.nome}</Text>
+                          {pet.tipo ? (
+                            <Text style={styles.petOptionType}>{pet.tipo}</Text>
+                          ) : null}
+                        </View>
+                        {selecionado && (
+                          <Ionicons
+                            name="checkmark-circle"
+                            size={22}
+                            color={COLORS.primary}
+                          />
+                        )}
+                      </TouchableOpacity>
+                    );
+                  })
+                )}
+              </ScrollView>
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       <ModalFeedback
         visible={feedback.visible}
         tipo={feedback.tipo}
@@ -397,6 +559,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 14,
     marginBottom: 20,
+    width: "100%",
+    maxWidth: 720,
+    alignSelf: "center",
   },
   backButton: {
     width: 42,
@@ -419,6 +584,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   card: {
+    width: "100%",
+    maxWidth: 720,
+    alignSelf: "center",
     backgroundColor: COLORS.surface,
     borderRadius: 16,
     padding: 20,
@@ -453,50 +621,221 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     fontSize: 12,
   },
-  chipsWrap: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    marginBottom: 10,
-  },
-  petChip: {
+  petSelector: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: COLORS.border,
+    justifyContent: "space-between",
     backgroundColor: COLORS.bg,
-  },
-  petChipSelected: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.primaryLight,
-  },
-  petChipError: {
-    borderColor: COLORS.danger,
-  },
-  petChipText: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: COLORS.textSecondary,
-  },
-  petChipTextSelected: {
-    color: COLORS.primary,
-  },
-  pickerWrapper: {
     borderWidth: 1,
     borderColor: COLORS.border,
     borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     marginBottom: 14,
-    backgroundColor: COLORS.bg,
-    overflow: "hidden",
   },
-  picker: {
-    height: Platform.OS === "ios" ? 150 : 50,
-    width: "100%",
+  petSelectorLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flex: 1,
+    paddingRight: 8,
+  },
+  petSelectorBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: COLORS.primaryLight,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  petSelectorBadgeNeutral: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  petSelectorTexts: {
+    flex: 1,
+  },
+  petSelectorText: {
+    fontSize: 15,
+    fontWeight: "600",
     color: COLORS.textPrimary,
+  },
+  petSelectorPlaceholder: {
+    fontWeight: "400",
+    color: COLORS.textSecondary,
+  },
+  petSelectorSub: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    marginTop: 1,
+  },
+  emptyPetsInline: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    backgroundColor: COLORS.primaryLight,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginTop: -6,
+    marginBottom: 14,
+  },
+  emptyPetsInlineText: {
+    flex: 1,
+    fontSize: 13,
+    color: COLORS.textPrimary,
+  },
+  emptyPetsInlineBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: COLORS.surface,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+  },
+  emptyPetsInlineBtnText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: COLORS.primary,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 42, 0.45)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 420,
+    backgroundColor: COLORS.surface,
+    borderRadius: 16,
+    padding: 18,
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.16,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 14,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: COLORS.textPrimary,
+  },
+  modalCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  searchBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    marginBottom: 12,
+  },
+  searchInput: {
+    flex: 1,
+    paddingVertical: 9,
+    fontSize: 14,
+    color: COLORS.textPrimary,
+  },
+  modalList: {
+    maxHeight: 320,
+  },
+  petOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.bg,
+    marginBottom: 8,
+  },
+  petOptionSelected: {
+    backgroundColor: COLORS.primaryLight,
+    borderColor: COLORS.primary,
+  },
+  petOptionIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: COLORS.primaryLight,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  petOptionInfo: {
+    flex: 1,
+  },
+  petOptionName: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: COLORS.textPrimary,
+  },
+  petOptionType: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    marginTop: 1,
+  },
+  noResultsText: {
+    textAlign: "center",
+    color: COLORS.textSecondary,
+    fontSize: 14,
+    paddingVertical: 20,
+  },
+  modalEmptyBox: {
+    alignItems: "center",
+    paddingVertical: 20,
+    gap: 12,
+  },
+  modalEmptyBadge: {
+    width: 54,
+    height: 54,
+    borderRadius: 16,
+    backgroundColor: COLORS.primaryLight,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalEmptyText: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+    textAlign: "center",
+  },
+  modalEmptyBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    borderRadius: 10,
+  },
+  modalEmptyBtnText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: COLORS.surface,
   },
   input: {
     width: "100%",

@@ -285,11 +285,17 @@ app.post("/pets", autenticarToken, async (req, res) => {
         .json({ error: "Acesso negado: não é permitido criar pet para outro usuário." });
     }
 
+    if (!nome || !String(nome).trim() || !tipo || !["M", "F"].includes(sexo)) {
+      return res
+        .status(400)
+        .json({ error: "Nome, tipo de animal e sexo são obrigatórios." });
+    }
+
     const novoPet = await prisma.pet.create({
       data: {
-        nome,
+        nome: String(nome).trim(),
         tipo,
-        sexo: sexo || null,
+        sexo,
         peso: peso !== undefined && peso !== "" && peso !== null ? Number(peso) : null,
         foto_url: foto_url || null,
         usuario_id: Number(req.user.id),
@@ -339,12 +345,18 @@ app.put("/pets/:id", autenticarToken, async (req, res) => {
         .json({ error: "Acesso negado: este pet pertence a outro usuário." });
     }
 
+    if (sexo !== undefined && !["M", "F"].includes(sexo)) {
+      return res
+        .status(400)
+        .json({ error: "O sexo do pet deve ser 'M' ou 'F'." });
+    }
+
     const petAtualizado = await prisma.pet.update({
       where: { id: Number(id) },
       data: {
         nome,
         tipo,
-        sexo,
+        sexo: sexo ?? petExistente.sexo,
         peso: peso !== undefined && peso !== null ? Number(peso) : null,
       },
     });

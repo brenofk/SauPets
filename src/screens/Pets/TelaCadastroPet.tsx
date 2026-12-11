@@ -42,13 +42,14 @@ const TelaCadastroPet = () => {
   // Campos do Pet
   const [nomePet, setNomePet] = useState("");
   const [tipoAnimal, setTipoAnimal] = useState("");
-  const [sexo, setSexo] = useState(""); // opcional
+  const [sexo, setSexo] = useState("");
   const [peso, setPeso] = useState(""); // opcional
   const [fotoUrl, setFotoUrl] = useState(""); // opcional
 
   // Estados de validação e carregamento
   const [erroNome, setErroNome] = useState(false);
   const [erroTipo, setErroTipo] = useState(false);
+  const [erroSexo, setErroSexo] = useState(false);
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<{
     visible: boolean;
@@ -90,15 +91,17 @@ const TelaCadastroPet = () => {
   const handleCadastro = async () => {
     const nomeVazio = nomePet.trim() === "";
     const tipoVazio = tipoAnimal.trim() === "";
+    const sexoVazio = sexo.trim() === "";
 
     setErroNome(nomeVazio);
     setErroTipo(tipoVazio);
+    setErroSexo(sexoVazio);
 
-    if (nomeVazio || tipoVazio) {
+    if (nomeVazio || tipoVazio || sexoVazio) {
       mostrarFeedback(
         "erro",
         "Campos obrigatórios",
-        "Por favor, preencha o nome e escolha o tipo do pet."
+        "Por favor, preencha o nome, o tipo do animal e o sexo do pet."
       );
       return;
     }
@@ -124,7 +127,7 @@ const TelaCadastroPet = () => {
     const novoPet = {
       nome: nomePet.trim(),
       tipo: tipoAnimal,
-      sexo: sexo || null,
+      sexo,
       peso: pesoNormalizado !== "" ? Number(pesoNormalizado) : null,
       foto_url: fotoUrl.trim() || null,
       usuarioId: user.id,
@@ -149,6 +152,7 @@ const TelaCadastroPet = () => {
       setFotoUrl("");
       setErroNome(false);
       setErroTipo(false);
+      setErroSexo(false);
 
       mostrarFeedback(
         "sucesso",
@@ -248,15 +252,15 @@ const TelaCadastroPet = () => {
             })}
           </View>
 
-          {/* Sexo (Chips opcionais) */}
-<Text style={styles.label}>
-  Sexo <Text style={styles.optional}>(opcional)</Text>
-</Text>
-<View style={styles.optionsRow}>
-  {[
-    { label: "Macho", value: "M", icon: "male-outline" },
-    { label: "Fêmea", value: "F", icon: "female-outline" },
-  ].map((item) => {
+          {/* Sexo */}
+          <Text style={styles.label}>
+            Sexo <Text style={styles.required}>*</Text>
+          </Text>
+          <View style={styles.optionsRow}>
+            {[
+              { label: "Macho", value: "M", icon: "male-outline" },
+              { label: "Fêmea", value: "F", icon: "female-outline" },
+            ].map((item) => {
               const selected = sexo === item.value;
               return (
                 <TouchableOpacity
@@ -264,8 +268,12 @@ const TelaCadastroPet = () => {
                   style={[
                     styles.optionChip,
                     selected && styles.optionChipSelected,
+                    erroSexo && !selected && styles.optionChipError,
                   ]}
-                  onPress={() => setSexo(selected ? "" : item.value)}
+                  onPress={() => {
+                    setSexo(item.value);
+                    if (erroSexo) setErroSexo(false);
+                  }}
                 >
                   <Ionicons
                     name={item.icon as any}
@@ -366,6 +374,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 14,
     marginBottom: 20,
+    width: "100%",
+    maxWidth: 720,
+    alignSelf: "center",
   },
   backButton: {
     width: 42,
@@ -388,6 +399,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   card: {
+    width: "100%",
+    maxWidth: 720,
+    alignSelf: "center",
     backgroundColor: COLORS.surface,
     borderRadius: 16,
     padding: 20,
