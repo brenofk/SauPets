@@ -1,0 +1,147 @@
+# 📋 Documentação de Requisitos e Regras de Negócio — SauPet
+
+Este documento especifica o escopo funcional, as regras de domínio e os requisitos não funcionais da plataforma **SauPet**.
+
+---
+
+## 1. Visão Geral e Contexto
+
+### 1.1 Contextualização e Problema
+O acompanhamento preventivo da saúde de animais domésticos depende diretamente do controle rigoroso de vacinas e doses de reforço. Atualmente, a maioria dos tutores registra essas informações em carteiras de papel ou anotações dispersas — meios sujeitos a extravios, danos por umidade, rasuras e esquecimentos, o que compromete o histórico clínico do animal e dificulta o atendimento veterinário.
+
+### 1.2 Objetivo do Sistema
+O **SauPet** substitui a carteira de vacinação física por uma plataforma digital prática, centralizada e sempre acessível pelo smartphone, tablet ou navegador desktop. O sistema permite que tutores gerenciem o perfil de seus animais e acompanhem, de forma visual e automatizada, as vacinas aplicadas, futuras e atrasadas.
+
+### 1.3 Público-Alvo
+Tutores de animais domésticos — especificamente **cães e gatos** — que buscam praticidade, organização e segurança no controle sanitário de um ou mais pets.
+
+---
+
+## 2. Requisitos Funcionais
+
+### RF 01 — Cadastro de Usuário
+* **Descrição:** Permitir que novos tutores criem uma conta no SauPet informando seus dados pessoais com validação no frontend e no backend.
+* **Ator:** Usuário (Tutor).
+* **Pré-condições:** O e-mail e o CPF informados não devem estar previamente cadastrados no sistema.
+* **Pós-condições:** Usuário registrado no banco de dados com senha criptografada e exibição de modal de confirmação (*"Usuário cadastrado com sucesso!"*).
+* **Dados de Entrada:** Nome completo, CPF, e-mail válido, telefone (formatado visualmente como `(55) 44 444332211`), senha forte e confirmação de senha.
+* **Fluxo Principal:**
+  1. O usuário acessa a tela de cadastro.
+  2. Preenche os dados obrigatórios; o campo de telefone bloqueia letras e aplica máscara progressiva com DDI/DDD.
+  3. O sistema valida o formato do e-mail via expressão regular, os requisitos mínimos de força da senha e a igualdade entre senha e confirmação.
+  4. Antes do envio, o telefone é sanitizado para conter apenas dígitos numéricos, persistido via API e exibida confirmação visual.
+* **Fluxos Alternativos:**
+  * **FA01 — E-mail ou CPF já cadastrado:** a API retorna erro de duplicidade e o sistema alerta o usuário.
+  * **FA02 — E-mail inválido ou senha fora da política:** o sistema destaca os campos com borda de erro e impede o envio.
+
+---
+
+### RF 02 — Autenticação e Encerramento de Sessão
+* **Descrição:** Permitir que usuários cadastrados acessem o sistema mediante e-mail e senha com emissão de token JWT, bem como encerrem a sessão ativa com segurança.
+* **Ator:** Usuário (Tutor).
+* **Pré-condições:** Usuário previamente cadastrado (RF 01).
+* **Pós-condições:** Sessão autenticada via JWT armazenada localmente e acesso liberado às rotas privadas, ou encerrada com redirecionamento à tela de login.
+* **Dados de Entrada:** E-mail e senha.
+* **Fluxo Principal:**
+  1. O usuário informa e-mail e senha na tela de login.
+  2. A API valida as credenciais, gera um token JWT e retorna os dados do perfil.
+  3. O `AuthContext` armazena a sessão e injeta o cabeçalho `Authorization: Bearer <token>` nas requisições autenticadas (`authFetch`).
+  4. Ao acionar **"Sair"** no rodapé do menu lateral, o token e os dados locais são removidos.
+* **Fluxos Alternativos:**
+  * **FA01 — Credenciais inválidas:** o sistema exibe mensagem de erro de autenticação.
+  * **FA02 — Token expirado ou inválido (HTTP 401/403):** o cliente encerra a sessão e redireciona automaticamente para o login.
+
+---
+
+### RF 03 — Cadastro de Pet
+* **Descrição:** Permitir que o tutor autenticado cadastre seus cães ou gatos na plataforma.
+* **Ator:** Usuário (Tutor).
+* **Pré-condições:** Usuário autenticado (RF 02).
+* **Pós-condições:** Pet vinculado ao tutor no banco de dados e exibição de modal de sucesso.
+* **Dados de Entrada:** Nome do pet (obrigatório), espécie (*Cachorro* ou *Gato*, obrigatório), sexo (*Macho* ou *Fêmea*, obrigatório), peso em kg (opcional) e URL da foto (opcional).
+* **Fluxo Principal:**
+  1. O usuário acessa a tela de cadastro de pet pelo Dashboard ou menu lateral.
+  2. Informa os dados do animal utilizando seletores segmentados para espécie e sexo, além de campo numérico decimal para peso.
+  3. O sistema valida os campos obrigatórios no frontend e backend, normaliza o peso (RN 03), persiste via API e exibe *"Pet cadastrado com sucesso!"*.
+* **Fluxos Alternativos:**
+  * **FA01 — Nome, espécie ou sexo ausentes:** o sistema destaca os campos faltantes com borda de erro e exibe modal de alerta.
+
+---
+
+### RF 04 — Cadastro de Vacina
+* **Descrição:** Permitir registrar vacinas aplicadas vinculadas obrigatoriamente a um pet cadastrado.
+* **Ator:** Usuário (Tutor).
+* **Pré-condições:** Usuário autenticado e ao menos um pet cadastrado (RN 01).
+* **Pós-condições:** Vacina salva no histórico do pet e indicadores do Dashboard atualizados.
+* **Dados de Entrada:** Pet selecionado (obrigatório), nome da vacina (obrigatório), data de aplicação (obrigatória), data de reforço (opcional) e veterinário (opcional).
+* **Fluxo Principal:**
+  1. O usuário acessa **"Adicionar Vacina"** ou **"Nova Vacina"**.
+  2. Toca no seletor customizado de pet, abrindo o modal com listagem ilustrada por espécie (e busca rápida quando há mais de 4 pets).
+  3. Informa o nome da vacina e seleciona as datas pelo calendário visual customizado (`SeletorData`).
+  4. O sistema persiste os dados e exibe *"Vacina criada com sucesso!"*.
+* **Fluxos Alternativos:**
+  * **FA01 — Nenhum pet cadastrado:** o sistema exibe aviso e atalho direto para cadastrar um novo pet.
+  * **FA02 — Dados obrigatórios ausentes:** o sistema exibe mensagens de validação por campo.
+
+---
+
+### RF 05 — Painel de Controle e Monitoramento (Dashboard)
+* **Descrição:** Apresentar resumo estatístico da saúde vacinal e listas recentes de pets e vacinas do tutor.
+* **Ator:** Usuário (Tutor).
+* **Pré-condições:** Usuário autenticado (RF 02).
+* **Pós-condições:** Métricas calculadas e exibidas sempre que a tela recebe foco.
+* **Fluxo Principal:**
+  1. O sistema consulta pets e vacinas do usuário na API autenticada.
+  2. Calcula os indicadores conforme a RN 04 (*Meus Pets*, *Vacinas*, *Próximos 30 dias* e *Atrasadas*).
+  3. Exibe os cartões de métricas (grade 4x1 no desktop/tablet ou 2x2 no smartphone) e as listas interativas de pets e vacinas.
+* **Fluxos Alternativos:**
+  * **FA01 — Sem registros:** exibe cartões informativos de estado vazio.
+
+---
+
+### RF 06 — Edição e Exclusão de Pets, Vacinas e Conta
+* **Descrição:** Permitir editar informações ou excluir permanentemente pets, vacinas e a própria conta do usuário.
+* **Ator:** Usuário (Tutor).
+* **Pré-condições:** Existência do registro a ser alterado ou removido.
+* **Pós-condições:** Registro atualizado ou excluído (respeitando a integridade referencial da RN 02).
+* **Fluxo Principal:**
+  1. Ao clicar no ícone de edição (lápis), o sistema abre o modal preenchido com os dados atuais e salva via `PUT`.
+  2. Ao clicar no ícone de exclusão (lixeira), o sistema abre modal de confirmação alertando sobre a irreversibilidade da ação.
+  3. Caso confirmado, executa `DELETE` e exibe mensagem de sucesso.
+* **Fluxos Alternativos:**
+  * **FA01 — Cancelamento:** ao clicar em **"Cancelar"**, o modal fecha sem realizar alterações.
+
+---
+
+### RF 07 — Configurações e Perfil do Usuário
+* **Descrição:** Permitir ao usuário visualizar e atualizar seus dados cadastrais (nome, e-mail, telefone mascarado, CPF e nova senha opcional) ou excluir sua conta.
+* **Ator:** Usuário (Tutor).
+* **Pré-condições:** Usuário autenticado (RF 02).
+* **Pós-condições:** Dados cadastrais atualizados localmente e no banco de dados com feedback visual padronizado.
+* **Fluxo Principal:**
+  1. O usuário seleciona **"Configurações"** na barra lateral e acessa **"Alterar dados"**.
+  2. Atualiza seus dados cadastrais (com máscara automática de telefone) e confirma o salvamento.
+  3. O sistema envia apenas os dígitos numéricos do telefone, atualiza o contexto global e exibe *"Dados do usuário atualizados com sucesso!"*.
+
+---
+
+## 3. Regras de Negócio
+
+* **RN 01 — Vínculo Obrigatório entre Vacina e Pet:** Toda vacina registrada no sistema deve estar associada a um pet previamente cadastrado (`pet_id`). Não é permitido cadastrar vacinas avulsas sem um animal vinculado.
+* **RN 02 — Exclusão em Cascata e Irreversibilidade:** A exclusão de registros é uma operação permanente. Ao excluir um pet, todas as vacinas vinculadas a ele são automaticamente excluídas para evitar registros órfãos. Da mesma forma, ao excluir a conta de um usuário, todos os seus pets e respectivas vacinas são removidos.
+* **RN 03 — Normalização Numérica de Peso e Telefone:** O peso do animal é opcional e pode ser digitado utilizando vírgula ou ponto como separador decimal (ex.: `4,5` ou `4.5`), sendo convertido para `float` antes do envio à API. O telefone é formatado visualmente com DDI e DDD (`(55) 44 444332211`), mas sanitizado para conter apenas dígitos numéricos ao ser enviado ao servidor.
+* **RN 04 — Classificação de Status das Vacinas (Alertas de Vencimento):** Com base na data de reforço (`data_reforco`) comparada à data atual do sistema ($D_{\text{hoje}}$), o Dashboard classifica automaticamente as vacinas em:
+  * **Atrasadas:** vacinas cuja data de reforço é anterior à data atual ($D_{\text{reforço}} < D_{\text{hoje}}$).
+  * **Próximos 30 dias:** vacinas vigentes cuja data de reforço ocorrerá dentro da janela de até 30 dias a partir de hoje ($D_{\text{hoje}} \leq D_{\text{reforço}} \leq D_{\text{hoje}} + 30\text{ dias}$).
+* **RN 05 — Padronização de Datas:** Todas as datas são apresentadas na interface no formato brasileiro (`DD/MM/AAAA`) e transmitidas/armazenadas no formato ISO 8601 (`AAAA-MM-DD`).
+* **RN 06 — Obrigatoriedade dos Dados Essenciais do Pet:** Todo pet cadastrado ou editado deve possuir obrigatoriamente nome, espécie (*Cachorro* ou *Gato*) e sexo (`M` ou `F`), validados tanto na interface quanto nos endpoints da API.
+
+---
+
+## 4. Requisitos Não Funcionais
+
+* **RNF 01 — Compatibilidade Multiplataforma e Layout Adaptativo:** A aplicação deve operar de maneira responsiva em smartphones Android/iOS, tablets/iPads e navegadores desktop a partir de uma única base React Native / Expo. Em telas largas ($\geq 1024\text{px}$), a navegação lateral permanece fixa à esquerda e o conteúdo é centralizado (`maxWidth: 860`); em telas menores ($< 1024\text{px}$), o menu recolhe-se automaticamente em drawer acessível via botão hambúrguer.
+* **RNF 02 — Padronização Visual (Design System):** Toda a interface deve seguir a identidade visual coesa definida centralmente em `src/estilos/cores.ts` (`COLORS`), utilizando ícones das bibliotecas `Ionicons` e `Feather`, além de componentes visuais padronizados.
+* **RNF 03 — Usabilidade e Feedback Claro:** Nenhuma ação crítica ou de confirmação deve utilizar alertas nativos bloqueantes do navegador (`window.alert`). Todas as confirmações de sucesso, validações e alertas de exclusão devem utilizar modais próprios (`ModalFeedback` e `ModalSucesso`) com linguagem clara e objetiva.
+* **RNF 04 — Manutenibilidade e Componentização:** O código-fonte deve ser escrito em TypeScript, isolando componentes reutilizáveis (`LayoutPrincipal`, `MenuLateral`, `SeletorData`, `ModalFeedback`, `ModalSucesso`) para evitar duplicação de estrutura entre telas.
+* **RNF 05 — Segurança de Autenticação e Senhas:** Todas as rotas privadas da API devem exigir autenticação via JSON Web Token (JWT), e as senhas dos usuários devem ser armazenadas exclusivamente como hashes `bcrypt` após aprovação em política de senha forte (mínimo de 12 caracteres, maiúscula, minúscula, número e caractere especial).
