@@ -1,14 +1,49 @@
 // server.js
+import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import rateLimit from "express-rate-limit";
+import multer from "multer";
+import { createClient } from "@supabase/supabase-js";
+import path from "path";
 import { PrismaClient } from "@prisma/client";
 import swaggerUi from "swagger-ui-express";
 import { swaggerDocument } from "./swagger.js";
 
 const app = express();
+const supabase =
+  process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
+    ? createClient(
+        process.env.SUPABASE_URL,
+        process.env.SUPABASE_SERVICE_ROLE_KEY
+      )
+    : null;
+const SUPABASE_BUCKET = process.env.SUPABASE_BUCKET || "pets";
+
+const ALLOWED_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (ALLOWED_MIME_TYPES.has(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(
+        new Error(
+          "Formato de imagem não suportado. Use JPEG, PNG ou WebP."
+        )
+      );
+    }
+  },
+});
+
 const prisma = new PrismaClient();
 const SALT_ROUNDS = 10;
 const JWT_SECRET =
@@ -273,6 +308,57 @@ app.delete("/usuarios/:id", autenticarToken, async (req, res) => {
 });
 
 // =======================
+// Upload de Fotos (Supabase Storage)
+// =======================
+app.post("/upload", autenticarToken, (req, res) => {
+  upload.single("foto")(req, res, async (err) => {
+    if (err) {
+      return res.status(400).json({ error: err.message || "Erro no upload." });
+    }
+
+    if (!req.file) {
+      return res.status(400).json({ error: "Nenhum arquivo enviado." });
+    }
+
+    if (!supabase) {
+      return res
+        .status(500)
+        .json({ error: "Supabase Storage não configurado no servidor." });
+    }
+
+    try {
+      const ext = path.extname(req.file.originalname).toLowerCase() || ".jpg";
+      const filePath = `${req.user.id}/${Date.now()}-${Math.round(
+        Math.random() * 1e9
+      )}${ext}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from(SUPABASE_BUCKET)
+        .upload(filePath, req.file.buffer, {
+          contentType: req.file.mimetype,
+          upsert: false,
+        });
+
+      if (uploadError) {
+        console.error("❌ Erro no upload para o Supabase:", uploadError);
+        return res
+          .status(500)
+          .json({ error: "Erro ao salvar imagem no Supabase Storage." });
+      }
+
+      const { data } = supabase.storage
+        .from(SUPABASE_BUCKET)
+        .getPublicUrl(filePath);
+
+      return res.status(201).json({ url: data.publicUrl, path: filePath });
+    } catch (error) {
+      console.error("❌ Erro inesperado no upload:", error);
+      return res.status(500).json({ error: "Erro ao processar upload." });
+    }
+  });
+});
+
+// =======================
 // Pets (protegido + anti-IDOR)
 // =======================
 app.post("/pets", autenticarToken, async (req, res) => {
@@ -331,7 +417,7 @@ app.get("/pets/:usuarioId", autenticarToken, async (req, res) => {
 app.put("/pets/:id", autenticarToken, async (req, res) => {
   try {
     const { id } = req.params;
-    const { nome, tipo, sexo, peso } = req.body;
+    const { nome, tipo, sexo, peso, foto_url } = req.body;
 
     const petExistente = await prisma.pet.findUnique({
       where: { id: Number(id) },
@@ -358,6 +444,7 @@ app.put("/pets/:id", autenticarToken, async (req, res) => {
         tipo,
         sexo: sexo ?? petExistente.sexo,
         peso: peso !== undefined && peso !== null ? Number(peso) : null,
+        foto_url: foto_url !== undefined ? foto_url : petExistente.foto_url,
       },
     });
 
