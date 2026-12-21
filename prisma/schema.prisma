@@ -42,6 +42,7 @@ model Usuario {
   email         String    @unique
   senha         String
   telefone      String?
+  foto_url      String?
   data_cadastro DateTime  @default(now())
 
   pets          Pet[]       @relation("UsuarioPets")
