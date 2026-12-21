@@ -11,6 +11,7 @@ import {
 import * as ImagePicker from "expo-image-picker";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../estilos/cores";
+import { TAMANHO_MAX_IMAGEM_BYTES } from "../utils/validacoes";
 
 type SeletorFotoProps = {
   label?: string;
@@ -29,8 +30,11 @@ export function SeletorFoto({
   onRemover,
   disabled = false,
 }: SeletorFotoProps): React.ReactElement {
+  const [erroTamanho, setErroTamanho] = React.useState<string | null>(null);
+
   const handleEscolherFoto = async () => {
     if (disabled) return;
+    setErroTamanho(null);
 
     if (Platform.OS !== "web") {
       const permissao =
@@ -48,7 +52,12 @@ export function SeletorFoto({
     });
 
     if (!resultado.canceled && resultado.assets && resultado.assets[0]) {
-      onSelecionar(resultado.assets[0]);
+      const asset = resultado.assets[0];
+      if (asset.fileSize && asset.fileSize > TAMANHO_MAX_IMAGEM_BYTES) {
+        setErroTamanho("A imagem selecionada excede o limite de 5 MB.");
+        return;
+      }
+      onSelecionar(asset);
     }
   };
 
@@ -117,6 +126,9 @@ export function SeletorFoto({
           </View>
 
           <Text style={styles.helperText}>JPG, PNG ou WebP • máx. 5 MB</Text>
+          {erroTamanho ? (
+            <Text style={styles.errorText}>{erroTamanho}</Text>
+          ) : null}
         </View>
       </View>
     </View>
@@ -191,5 +203,10 @@ const styles = StyleSheet.create({
   helperText: {
     fontSize: 12,
     color: COLORS.textSecondary,
+  },
+  errorText: {
+    fontSize: 12,
+    color: COLORS.danger,
+    fontWeight: "600",
   },
 });

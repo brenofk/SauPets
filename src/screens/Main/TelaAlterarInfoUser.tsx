@@ -22,58 +22,15 @@ import ModalSucesso from "../../components/ModalSucesso";
 import { LayoutPrincipal } from "../../components/LayoutPrincipal";
 import { SeletorFoto } from "../../components/SeletorFoto";
 import { fazerUploadFoto } from "../../utils/uploadFoto";
+import { formatarTelefoneDdi } from "../../utils/formatadores";
+import {
+  avaliarForcaSenha,
+  validarCpf,
+  validarEmail,
+  validarTelefone,
+} from "../../utils/validacoes";
 
 type NavigationProps = NativeStackNavigationProp<RootStackParamList>;
-
-const CORES_FORCA = {
-  fraca: COLORS.danger,
-  media: COLORS.warning,
-  forte: COLORS.primary,
-};
-
-const formatarTelefoneDdi = (valor: string): string => {
-  const digitos = valor.replace(/\D/g, "").slice(0, 13);
-  if (digitos.length === 0) return "";
-  if (digitos.length <= 2) return digitos;
-  if (digitos.length <= 4) {
-    return `(${digitos.slice(0, 2)}) ${digitos.slice(2)}`;
-  }
-  return `(${digitos.slice(0, 2)}) ${digitos.slice(2, 4)} ${digitos.slice(4)}`;
-};
-
-function avaliarForcaSenha(senha: string) {
-  const requisitos = [
-    { texto: "Mínimo de 12 caracteres", valido: senha.length >= 12 },
-    { texto: "1 letra maiúscula", valido: /[A-Z]/.test(senha) },
-    { texto: "1 letra minúscula", valido: /[a-z]/.test(senha) },
-    { texto: "1 número", valido: /\d/.test(senha) },
-    {
-      texto: "1 símbolo (qualquer caractere especial)",
-      valido: /[^A-Za-z0-9\s]/.test(senha),
-    },
-  ];
-
-  const cumpridos = requisitos.filter((r) => r.valido).length;
-
-  let nivel: "fraca" | "media" | "forte" = "fraca";
-  let label = "Senha fraca";
-
-  if (cumpridos === requisitos.length) {
-    nivel = "forte";
-    label = "Senha forte";
-  } else if (cumpridos >= 3) {
-    nivel = "media";
-    label = "Senha média";
-  }
-
-  return {
-    requisitos,
-    valido: cumpridos === requisitos.length,
-    cor: CORES_FORCA[nivel],
-    label,
-    progresso: (cumpridos / requisitos.length) * 100,
-  };
-}
 
 export default function TelaAlterarInfoUser() {
   const navigation = useNavigation<NavigationProps>();
@@ -131,6 +88,24 @@ export default function TelaAlterarInfoUser() {
     if (!nome.trim() || !email.trim() || !telefoneNumerico || !cpf.trim()) {
       setErro(true);
       setMensagemErro("Nome, e-mail, telefone e CPF são obrigatórios.");
+      return;
+    }
+
+    if (!validarEmail(email)) {
+      setErro(true);
+      setMensagemErro("Informe um e-mail válido.");
+      return;
+    }
+
+    if (!validarTelefone(telefone)) {
+      setErro(true);
+      setMensagemErro("Telefone inválido. Informe de 10 a 13 dígitos.");
+      return;
+    }
+
+    if (!cpf.includes("*") && !validarCpf(cpf)) {
+      setErro(true);
+      setMensagemErro("CPF inválido. Verifique os 11 dígitos.");
       return;
     }
 

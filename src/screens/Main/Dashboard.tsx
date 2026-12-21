@@ -6,6 +6,8 @@ import { MenuLateral } from "../../components/MenuLateral";
 import { SeletorFoto } from "../../components/SeletorFoto";
 import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
 import { fazerUploadFoto } from "../../utils/uploadFoto";
+import { filtrarPesoDecimal } from "../../utils/formatadores";
+import { validarOrdemDatasVacina } from "../../utils/validacoes";
 import {
   agendarLembretesVacina,
   cancelarLembretesVacina,
@@ -137,21 +139,6 @@ export default function Dashboard({ navigation, route }: Props) {
   const [petInputFocus, setPetInputFocus] = useState<"nome" | "peso" | null>(
     null
   );
-
-  const filtrarPesoDecimal = (texto: string): string => {
-    const limpo = texto.replace(/[^0-9.,]/g, "");
-    let encontrouSeparador = false;
-    return limpo
-      .split("")
-      .filter((char) => {
-        if (char === "," || char === ".") {
-          if (encontrouSeparador) return false;
-          encontrouSeparador = true;
-        }
-        return true;
-      })
-      .join("");
-  };
 
   const [editVacinaModalVisible, setEditVacinaModalVisible] = useState(false);
   const [editedNomeVacina, setEditedNomeVacina] = useState("");
@@ -294,6 +281,15 @@ export default function Dashboard({ navigation, route }: Props) {
   const saveEditedPet = async () => {
     if (!selectedPet) return;
 
+    if (!editedNome.trim()) {
+      mostrarFeedback(
+        "erro",
+        "Nome obrigatório",
+        "Informe o nome do pet antes de salvar."
+      );
+      return;
+    }
+
     const pesoNormalizado = editedPeso.trim().replace(",", ".");
     if (pesoNormalizado !== "") {
       const pesoNum = Number(pesoNormalizado);
@@ -369,13 +365,44 @@ export default function Dashboard({ navigation, route }: Props) {
 
   const saveEditedVacina = async () => {
     if (!selectedVacina) return;
+
+    if (!editedNomeVacina.trim()) {
+      mostrarFeedback(
+        "erro",
+        "Nome obrigatório",
+        "Informe o nome da vacina antes de salvar."
+      );
+      return;
+    }
+
+    if (!editedDataAplicacao.trim()) {
+      mostrarFeedback(
+        "erro",
+        "Data obrigatória",
+        "Informe a data de aplicação da vacina."
+      );
+      return;
+    }
+
+    if (
+      editedDataReforco.trim() &&
+      !validarOrdemDatasVacina(editedDataAplicacao, editedDataReforco)
+    ) {
+      mostrarFeedback(
+        "erro",
+        "Datas inválidas",
+        "A data de reforço não pode ser anterior à data de aplicação."
+      );
+      return;
+    }
+
     try {
       const vacinaEditando = selectedVacina;
       const payload = {
-        nome_vacina: editedNomeVacina,
+        nome_vacina: editedNomeVacina.trim(),
         data_aplicacao: editedDataAplicacao || null,
         data_reforco: editedDataReforco || null,
-        veterinario: editedVeterinario || null,
+        veterinario: editedVeterinario.trim() || null,
       };
       const res = await authFetch(`${API_URL}/vacinas/${vacinaEditando.id}`, {
         method: "PUT",

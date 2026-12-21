@@ -23,6 +23,7 @@ import { COLORS } from "../../estilos/cores";
 import { SeletorData } from "../../components/SeletorData";
 import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
 import { LayoutPrincipal } from "../../components/LayoutPrincipal";
+import { validarOrdemDatasVacina } from "../../utils/validacoes";
 import { agendarLembretesVacina } from "../../services/notificacoes";
 
 type VacinasScreenNavigationProp = StackNavigationProp<
@@ -152,6 +153,19 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
     if (!selectedPetId) novosErros.pet = "Selecione um pet.";
     if (!vacina.trim()) novosErros.vacina = "Informe o nome da vacina.";
     if (!dataAplicacao.trim()) novosErros.data = "Informe a data de aplicação.";
+
+    if (
+      dataAplicacao.trim() &&
+      dataReforco.trim() &&
+      !validarOrdemDatasVacina(dataAplicacao, dataReforco)
+    ) {
+      mostrarFeedback(
+        "erro",
+        "Datas inválidas",
+        "A data de reforço não pode ser anterior à data de aplicação."
+      );
+      return;
+    }
 
     setErros(novosErros);
 

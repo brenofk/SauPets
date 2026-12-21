@@ -21,6 +21,7 @@ import { COLORS } from "../../estilos/cores";
 import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
 import { SeletorFoto } from "../../components/SeletorFoto";
 import { fazerUploadFoto } from "../../utils/uploadFoto";
+import { filtrarPesoDecimal } from "../../utils/formatadores";
 import { LayoutPrincipal } from "../../components/LayoutPrincipal";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -76,21 +77,6 @@ const TelaCadastroPet = () => {
     voltarAoFechar = false
   ) => {
     setFeedback({ visible: true, tipo, titulo, mensagem, voltarAoFechar });
-  };
-
-  const filtrarPesoDecimal = (texto: string): string => {
-    const limpo = texto.replace(/[^0-9.,]/g, "");
-    let encontrouSeparador = false;
-    return limpo
-      .split("")
-      .filter((char) => {
-        if (char === "," || char === ".") {
-          if (encontrouSeparador) return false;
-          encontrouSeparador = true;
-        }
-        return true;
-      })
-      .join("");
   };
 
   const handleCadastro = async () => {
