@@ -27,8 +27,6 @@ enum DocumentoTipo {
 enum TipoAnimal {
   Cachorro
   Gato
-  Passaro
-  Outro
 }
 
 // ========================
@@ -75,6 +73,8 @@ model Vacina {
   veterinario   String?
 
   pet           Pet       @relation("PetVacinas", fields: [pet_id], references: [id], onDelete: Cascade)
+
+  @@index([pet_id])
 }
 
 model Documento {
@@ -86,6 +86,8 @@ model Documento {
   data_upload   DateTime @default(now())
 
   pet           Pet       @relation("PetDocumentos", fields: [pet_id], references: [id], onDelete: Cascade)
+
+  @@index([pet_id])
 }
 
 model Lembrete {

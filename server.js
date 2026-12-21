@@ -173,7 +173,7 @@ function logErro(contexto, error) {
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const TIPOS_ANIMAL_VALIDOS = new Set(["Cachorro", "Gato", "Passaro", "Outro"]);
+const TIPOS_ANIMAL_VALIDOS = new Set(["Cachorro", "Gato"]);
 
 function validarEmail(email) {
   return typeof email === "string" && EMAIL_REGEX.test(email.trim());
