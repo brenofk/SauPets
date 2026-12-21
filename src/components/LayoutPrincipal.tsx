@@ -129,25 +129,19 @@ export function LayoutPrincipal({
       onNavigateCadastroPet={() => {
         closeMenu();
         if (telaAtiva !== "pet") {
-          navigation.navigate("TelaCadastroPet", {
-            abrirMenuAoVoltar: !isDesktop,
-          });
+          navigation.navigate("TelaCadastroPet");
         }
       }}
       onNavigateCadastroVacina={() => {
         closeMenu();
         if (telaAtiva !== "vacina") {
-          navigation.navigate("TelaCadastroVacinas", {
-            abrirMenuAoVoltar: !isDesktop,
-          });
+          navigation.navigate("TelaCadastroVacinas");
         }
       }}
       onNavigateConfiguracoes={() => {
         closeMenu();
         if (telaAtiva !== "configuracoes") {
-          navigation.navigate("TelaConfiguracao", {
-            abrirMenuAoVoltar: !isDesktop,
-          });
+          navigation.navigate("TelaConfiguracao");
         }
       }}
       onOpenSobre={() => {

@@ -533,21 +533,15 @@ export default function Dashboard({ navigation, route }: Props) {
       onNavigateInicio={closeMenu}
       onNavigateCadastroPet={() => {
         closeMenu();
-        navigation.navigate("TelaCadastroPet", {
-          abrirMenuAoVoltar: !isDesktop,
-        });
+        navigation.navigate("TelaCadastroPet");
       }}
       onNavigateCadastroVacina={() => {
         closeMenu();
-        navigation.navigate("TelaCadastroVacinas", {
-          abrirMenuAoVoltar: !isDesktop,
-        });
+        navigation.navigate("TelaCadastroVacinas");
       }}
       onNavigateConfiguracoes={() => {
         closeMenu();
-        navigation.navigate("TelaConfiguracao", {
-          abrirMenuAoVoltar: !isDesktop,
-        });
+        navigation.navigate("TelaConfiguracao");
       }}
       onOpenSobre={() => {
         closeMenu();
