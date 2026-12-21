@@ -172,10 +172,117 @@ function logErro(contexto, error) {
   }
 }
 
-function parseDate(dateStr) {
-  if (!dateStr) return null;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const TIPOS_ANIMAL_VALIDOS = new Set(["Cachorro", "Gato", "Passaro", "Outro"]);
+
+function validarEmail(email) {
+  return typeof email === "string" && EMAIL_REGEX.test(email.trim());
+}
+
+function validarCpf(cpf) {
+  if (typeof cpf !== "string") return false;
+  const digitos = cpf.replace(/\D/g, "");
+  if (digitos.length !== 11 || /^(\d)\1{10}$/.test(digitos)) return false;
+
+  let soma = 0;
+  for (let i = 0; i < 9; i++) soma += Number(digitos[i]) * (10 - i);
+  let resto = (soma * 10) % 11;
+  if (resto === 10) resto = 0;
+  if (resto !== Number(digitos[9])) return false;
+
+  soma = 0;
+  for (let i = 0; i < 10; i++) soma += Number(digitos[i]) * (11 - i);
+  resto = (soma * 10) % 11;
+  if (resto === 10) resto = 0;
+  return resto === Number(digitos[10]);
+}
+
+function validarTelefone(telefone) {
+  if (typeof telefone !== "string") return false;
+  const digitos = telefone.replace(/\D/g, "");
+  return digitos.length >= 10 && digitos.length <= 13;
+}
+
+function normalizarPeso(peso) {
+  if (peso === undefined) return { ok: true, valor: undefined };
+  if (peso === null || peso === "") return { ok: true, valor: null };
+  const num = Number(peso);
+  if (!Number.isFinite(num) || num < 0) return { ok: false, valor: null };
+  return { ok: true, valor: num };
+}
+
+function parseDataValidada(dateStr) {
+  if (dateStr === undefined) return { ok: true, valor: undefined };
+  if (dateStr === null || dateStr === "") return { ok: true, valor: null };
   const d = new Date(dateStr);
-  return isNaN(d) ? null : d;
+  if (isNaN(d.getTime())) return { ok: false, valor: null };
+  return { ok: true, valor: d };
+}
+
+// Helpers anti-IDOR com select mínimo para reutilização entre rotas
+async function buscarPetDoUsuario(petId, usuarioId, res) {
+  const idNum = Number(petId);
+  if (!Number.isInteger(idNum) || idNum <= 0) {
+    res.status(400).json({ error: "ID do pet inválido." });
+    return null;
+  }
+
+  const pet = await prisma.pet.findUnique({
+    where: { id: idNum },
+    select: {
+      id: true,
+      usuario_id: true,
+      nome: true,
+      tipo: true,
+      sexo: true,
+      peso: true,
+      foto_url: true,
+    },
+  });
+
+  if (!pet) {
+    res.status(404).json({ error: "Pet não encontrado." });
+    return null;
+  }
+  if (pet.usuario_id !== Number(usuarioId)) {
+    res
+      .status(403)
+      .json({ error: "Acesso negado: este pet pertence a outro usuário." });
+    return null;
+  }
+  return pet;
+}
+
+async function buscarVacinaDoUsuario(vacinaId, usuarioId, res) {
+  const idNum = Number(vacinaId);
+  if (!Number.isInteger(idNum) || idNum <= 0) {
+    res.status(400).json({ error: "ID da vacina inválido." });
+    return null;
+  }
+
+  const vacina = await prisma.vacina.findUnique({
+    where: { id: idNum },
+    select: {
+      id: true,
+      nome_vacina: true,
+      data_aplicacao: true,
+      data_reforco: true,
+      veterinario: true,
+      pet: { select: { usuario_id: true } },
+    },
+  });
+
+  if (!vacina) {
+    res.status(404).json({ error: "Vacina não encontrada." });
+    return null;
+  }
+  if (vacina.pet.usuario_id !== Number(usuarioId)) {
+    res
+      .status(403)
+      .json({ error: "Acesso negado: esta vacina pertence a outro usuário." });
+    return null;
+  }
+  return vacina;
 }
 
 function validarSenhaForte(senha) {
@@ -326,10 +433,29 @@ app.post("/usuarios", cadastroLimiter, async (req, res) => {
   try {
     const { nome, cpf, email, telefone, senha } = req.body;
 
-    if (!nome || !cpf || !email || !telefone || !senha) {
+    if (
+      !nome ||
+      !String(nome).trim() ||
+      !cpf ||
+      !email ||
+      !telefone ||
+      !senha
+    ) {
       return res
         .status(400)
         .json({ error: "Todos os campos são obrigatórios." });
+    }
+
+    if (!validarEmail(email)) {
+      return res.status(400).json({ error: "E-mail inválido." });
+    }
+
+    if (!validarCpf(cpf)) {
+      return res.status(400).json({ error: "CPF inválido." });
+    }
+
+    if (!validarTelefone(telefone)) {
+      return res.status(400).json({ error: "Telefone inválido." });
     }
 
     if (!validarSenhaForte(senha)) {
@@ -339,8 +465,13 @@ app.post("/usuarios", cadastroLimiter, async (req, res) => {
       });
     }
 
+    const emailLimpo = email.trim();
+    const telefoneLimpo = telefone.replace(/\D/g, "");
+    const cpfLimpo = cpf.trim();
+
     const usuarioExistente = await prisma.usuario.findFirst({
-      where: { OR: [{ email }, { cpf }] },
+      where: { OR: [{ email: emailLimpo }, { cpf: cpfLimpo }] },
+      select: { id: true },
     });
 
     if (usuarioExistente) {
@@ -350,7 +481,14 @@ app.post("/usuarios", cadastroLimiter, async (req, res) => {
     const senhaHash = await bcrypt.hash(senha, SALT_ROUNDS);
 
     const novoUsuario = await prisma.usuario.create({
-      data: { nome, cpf, email, telefone, senha: senhaHash },
+      data: {
+        nome: String(nome).trim(),
+        cpf: cpfLimpo,
+        email: emailLimpo,
+        telefone: telefoneLimpo,
+        senha: senhaHash,
+      },
+      select: { id: true },
     });
 
     res.status(201).json({ id: novoUsuario.id });
@@ -365,7 +503,18 @@ app.post("/login", loginLimiter, async (req, res) => {
   try {
     const { email, senha } = req.body;
 
-    const usuario = await prisma.usuario.findFirst({ where: { email } });
+    const usuario = await prisma.usuario.findFirst({
+      where: { email },
+      select: {
+        id: true,
+        nome: true,
+        email: true,
+        telefone: true,
+        cpf: true,
+        foto_url: true,
+        senha: true,
+      },
+    });
     if (!usuario) {
       return res.status(401).json({ error: "Email ou senha incorretos." });
     }
@@ -453,9 +602,53 @@ app.put("/usuarios/:id", autenticarToken, async (req, res) => {
 
     const usuarioExistente = await prisma.usuario.findUnique({
       where: { id: Number(req.user.id) },
+      select: {
+        id: true,
+        nome: true,
+        email: true,
+        telefone: true,
+        cpf: true,
+        senha: true,
+        foto_url: true,
+      },
     });
     if (!usuarioExistente) {
       return res.status(404).json({ error: "Usuário não encontrado." });
+    }
+
+    if (nome !== undefined && !String(nome).trim()) {
+      return res.status(400).json({ error: "O nome não pode ser vazio." });
+    }
+
+    if (email !== undefined && !validarEmail(email)) {
+      return res.status(400).json({ error: "E-mail inválido." });
+    }
+
+    if (telefone !== undefined && !validarTelefone(telefone)) {
+      return res.status(400).json({ error: "Telefone inválido." });
+    }
+
+    const cpfNaoMascarado =
+      typeof cpf === "string" && cpf.trim() !== "" && !cpf.includes("*");
+    if (cpfNaoMascarado && !validarCpf(cpf)) {
+      return res.status(400).json({ error: "CPF inválido." });
+    }
+
+    const emailFinal =
+      email !== undefined ? email.trim() : usuarioExistente.email;
+    const cpfNovo = cpfNaoMascarado ? cpf.trim() : usuarioExistente.cpf;
+
+    const conflito = await prisma.usuario.findFirst({
+      where: {
+        id: { not: Number(req.user.id) },
+        OR: [{ email: emailFinal }, { cpf: cpfNovo }],
+      },
+      select: { id: true },
+    });
+    if (conflito) {
+      return res
+        .status(409)
+        .json({ error: "E-mail ou CPF já está em uso por outro usuário." });
     }
 
     let senhaFinal = usuarioExistente.senha;
@@ -469,17 +662,15 @@ app.put("/usuarios/:id", autenticarToken, async (req, res) => {
       senhaFinal = await bcrypt.hash(senha, SALT_ROUNDS);
     }
 
-    const cpfNovo =
-      typeof cpf === "string" && cpf.trim() !== "" && !cpf.includes("*")
-        ? cpf.trim()
-        : usuarioExistente.cpf;
-
     const usuarioAtualizado = await prisma.usuario.update({
       where: { id: Number(req.user.id) },
       data: {
-        nome: nome ?? usuarioExistente.nome,
-        email: email ?? usuarioExistente.email,
-        telefone: telefone ?? usuarioExistente.telefone,
+        nome: nome !== undefined ? String(nome).trim() : usuarioExistente.nome,
+        email: emailFinal,
+        telefone:
+          telefone !== undefined
+            ? telefone.replace(/\D/g, "")
+            : usuarioExistente.telefone,
         senha: senhaFinal,
         cpf: cpfNovo,
         foto_url:
@@ -510,6 +701,11 @@ app.put("/usuarios/:id", autenticarToken, async (req, res) => {
       cpf: mascararCpf(usuarioAtualizado.cpf),
     });
   } catch (error) {
+    if (error?.code === "P2002") {
+      return res
+        .status(409)
+        .json({ error: "E-mail ou CPF já está em uso por outro usuário." });
+    }
     logErro("Erro ao atualizar usuário", error);
     res.status(500).json({ error: "Erro ao atualizar usuário" });
   }
@@ -527,6 +723,7 @@ app.delete("/usuarios/:id", autenticarToken, async (req, res) => {
 
     const usuarioExistente = await prisma.usuario.findUnique({
       where: { id: Number(req.user.id) },
+      select: { id: true },
     });
     if (!usuarioExistente) {
       return res.status(404).json({ error: "Usuário não encontrado" });
@@ -612,10 +809,22 @@ app.post("/pets", autenticarToken, async (req, res) => {
       });
     }
 
-    if (!nome || !String(nome).trim() || !tipo || !["M", "F"].includes(sexo)) {
+    if (
+      !nome ||
+      !String(nome).trim() ||
+      !TIPOS_ANIMAL_VALIDOS.has(tipo) ||
+      !["M", "F"].includes(sexo)
+    ) {
+      return res.status(400).json({
+        error: "Nome, tipo de animal válido e sexo ('M' ou 'F') são obrigatórios.",
+      });
+    }
+
+    const pesoValidado = normalizarPeso(peso);
+    if (!pesoValidado.ok) {
       return res
         .status(400)
-        .json({ error: "Nome, tipo de animal e sexo são obrigatórios." });
+        .json({ error: "O peso deve ser um número finito maior ou igual a zero." });
     }
 
     const fotoUrlNormalizada = foto_url ? foto_url : null;
@@ -628,10 +837,7 @@ app.post("/pets", autenticarToken, async (req, res) => {
         nome: String(nome).trim(),
         tipo,
         sexo,
-        peso:
-          peso !== undefined && peso !== "" && peso !== null
-            ? Number(peso)
-            : null,
+        peso: pesoValidado.valor ?? null,
         foto_url: fotoUrlNormalizada,
         usuario_id: Number(req.user.id),
       },
@@ -668,22 +874,28 @@ app.put("/pets/:id", autenticarToken, async (req, res) => {
     const { id } = req.params;
     const { nome, tipo, sexo, peso, foto_url } = req.body;
 
-    const petExistente = await prisma.pet.findUnique({
-      where: { id: Number(id) },
-    });
-    if (!petExistente) {
-      return res.status(404).json({ error: "Pet não encontrado." });
+    const petExistente = await buscarPetDoUsuario(id, req.user.id, res);
+    if (!petExistente) return;
+
+    if (nome !== undefined && !String(nome).trim()) {
+      return res.status(400).json({ error: "O nome do pet não pode ser vazio." });
     }
-    if (petExistente.usuario_id !== Number(req.user.id)) {
-      return res
-        .status(403)
-        .json({ error: "Acesso negado: este pet pertence a outro usuário." });
+
+    if (tipo !== undefined && !TIPOS_ANIMAL_VALIDOS.has(tipo)) {
+      return res.status(400).json({ error: "Tipo de animal inválido." });
     }
 
     if (sexo !== undefined && !["M", "F"].includes(sexo)) {
       return res
         .status(400)
         .json({ error: "O sexo do pet deve ser 'M' ou 'F'." });
+    }
+
+    const pesoValidado = normalizarPeso(peso);
+    if (!pesoValidado.ok) {
+      return res
+        .status(400)
+        .json({ error: "O peso deve ser um número finito maior ou igual a zero." });
     }
 
     const fotoUrlNormalizada =
@@ -696,12 +908,15 @@ app.put("/pets/:id", autenticarToken, async (req, res) => {
     }
 
     const petAtualizado = await prisma.pet.update({
-      where: { id: Number(id) },
+      where: { id: petExistente.id },
       data: {
-        nome,
-        tipo,
+        nome: nome !== undefined ? String(nome).trim() : petExistente.nome,
+        tipo: tipo !== undefined ? tipo : petExistente.tipo,
         sexo: sexo ?? petExistente.sexo,
-        peso: peso !== undefined && peso !== null ? Number(peso) : null,
+        peso:
+          pesoValidado.valor !== undefined
+            ? pesoValidado.valor
+            : petExistente.peso,
         foto_url:
           fotoUrlNormalizada !== undefined
             ? fotoUrlNormalizada
@@ -727,19 +942,14 @@ app.put("/pets/:id", autenticarToken, async (req, res) => {
 // Deletar pet
 app.delete("/pets/:id", autenticarToken, async (req, res) => {
   try {
-    const petExistente = await prisma.pet.findUnique({
-      where: { id: Number(req.params.id) },
-    });
-    if (!petExistente) {
-      return res.status(404).json({ error: "Pet não encontrado." });
-    }
-    if (petExistente.usuario_id !== Number(req.user.id)) {
-      return res
-        .status(403)
-        .json({ error: "Acesso negado: este pet pertence a outro usuário." });
-    }
+    const petExistente = await buscarPetDoUsuario(
+      req.params.id,
+      req.user.id,
+      res
+    );
+    if (!petExistente) return;
 
-    await prisma.pet.delete({ where: { id: Number(req.params.id) } });
+    await prisma.pet.delete({ where: { id: petExistente.id } });
     await removerFotosDoBucket(petExistente.foto_url);
 
     res.json({ message: "Pet excluído com sucesso." });
@@ -759,25 +969,30 @@ app.post("/vacinas", autenticarToken, async (req, res) => {
     const { pet_id, nome_vacina, data_aplicacao, data_reforco, veterinario } =
       req.body;
 
-    const pet = await prisma.pet.findUnique({
-      where: { id: Number(pet_id) },
-    });
-    if (!pet) {
-      return res.status(404).json({ error: "Pet não encontrado." });
-    }
-    if (pet.usuario_id !== Number(req.user.id)) {
+    const pet = await buscarPetDoUsuario(pet_id, req.user.id, res);
+    if (!pet) return;
+
+    if (!nome_vacina || !String(nome_vacina).trim()) {
       return res
-        .status(403)
-        .json({ error: "Acesso negado: este pet pertence a outro usuário." });
+        .status(400)
+        .json({ error: "O nome da vacina é obrigatório." });
+    }
+
+    const dataAplicacaoValidada = parseDataValidada(data_aplicacao);
+    const dataReforcoValidada = parseDataValidada(data_reforco);
+    if (!dataAplicacaoValidada.ok || !dataReforcoValidada.ok) {
+      return res
+        .status(400)
+        .json({ error: "Formato de data inválido para a vacina." });
     }
 
     const novaVacina = await prisma.vacina.create({
       data: {
-        pet_id: Number(pet_id),
-        nome_vacina,
-        data_aplicacao: parseDate(data_aplicacao),
-        data_reforco: parseDate(data_reforco),
-        veterinario: veterinario || null,
+        pet_id: pet.id,
+        nome_vacina: String(nome_vacina).trim(),
+        data_aplicacao: dataAplicacaoValidada.valor ?? null,
+        data_reforco: dataReforcoValidada.valor ?? null,
+        veterinario: veterinario ? String(veterinario).trim() : null,
       },
     });
 
@@ -813,26 +1028,48 @@ app.put("/vacinas/:id", autenticarToken, async (req, res) => {
   try {
     const { nome_vacina, data_aplicacao, data_reforco, veterinario } = req.body;
 
-    const vacinaExistente = await prisma.vacina.findUnique({
-      where: { id: Number(req.params.id) },
-      include: { pet: { select: { usuario_id: true } } },
-    });
-    if (!vacinaExistente) {
-      return res.status(404).json({ error: "Vacina não encontrada." });
-    }
-    if (vacinaExistente.pet.usuario_id !== Number(req.user.id)) {
+    const vacinaExistente = await buscarVacinaDoUsuario(
+      req.params.id,
+      req.user.id,
+      res
+    );
+    if (!vacinaExistente) return;
+
+    if (nome_vacina !== undefined && !String(nome_vacina).trim()) {
       return res
-        .status(403)
-        .json({ error: "Acesso negado: esta vacina pertence a outro usuário." });
+        .status(400)
+        .json({ error: "O nome da vacina não pode ser vazio." });
+    }
+
+    const dataAplicacaoValidada = parseDataValidada(data_aplicacao);
+    const dataReforcoValidada = parseDataValidada(data_reforco);
+    if (!dataAplicacaoValidada.ok || !dataReforcoValidada.ok) {
+      return res
+        .status(400)
+        .json({ error: "Formato de data inválido para a vacina." });
     }
 
     const vacinaAtualizada = await prisma.vacina.update({
-      where: { id: Number(req.params.id) },
+      where: { id: vacinaExistente.id },
       data: {
-        nome_vacina,
-        data_aplicacao: parseDate(data_aplicacao),
-        data_reforco: parseDate(data_reforco),
-        veterinario: veterinario || null,
+        nome_vacina:
+          nome_vacina !== undefined
+            ? String(nome_vacina).trim()
+            : vacinaExistente.nome_vacina,
+        data_aplicacao:
+          dataAplicacaoValidada.valor !== undefined
+            ? dataAplicacaoValidada.valor
+            : vacinaExistente.data_aplicacao,
+        data_reforco:
+          dataReforcoValidada.valor !== undefined
+            ? dataReforcoValidada.valor
+            : vacinaExistente.data_reforco,
+        veterinario:
+          veterinario !== undefined
+            ? veterinario
+              ? String(veterinario).trim()
+              : null
+            : vacinaExistente.veterinario,
       },
     });
 
@@ -846,20 +1083,14 @@ app.put("/vacinas/:id", autenticarToken, async (req, res) => {
 // Deletar vacina
 app.delete("/vacinas/:id", autenticarToken, async (req, res) => {
   try {
-    const vacinaExistente = await prisma.vacina.findUnique({
-      where: { id: Number(req.params.id) },
-      include: { pet: { select: { usuario_id: true } } },
-    });
-    if (!vacinaExistente) {
-      return res.status(404).json({ error: "Vacina não encontrada." });
-    }
-    if (vacinaExistente.pet.usuario_id !== Number(req.user.id)) {
-      return res
-        .status(403)
-        .json({ error: "Acesso negado: esta vacina pertence a outro usuário." });
-    }
+    const vacinaExistente = await buscarVacinaDoUsuario(
+      req.params.id,
+      req.user.id,
+      res
+    );
+    if (!vacinaExistente) return;
 
-    await prisma.vacina.delete({ where: { id: Number(req.params.id) } });
+    await prisma.vacina.delete({ where: { id: vacinaExistente.id } });
     res.json({ message: "Vacina excluída com sucesso." });
   } catch (error) {
     logErro("Erro ao deletar vacina", error);
