@@ -5,7 +5,7 @@ import cors from "cors";
 import helmet from "helmet";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
-import rateLimit from "express-rate-limit";
+import { rateLimit, ipKeyGenerator } from "express-rate-limit";
 import multer from "multer";
 import { createClient } from "@supabase/supabase-js";
 import { PrismaClient } from "@prisma/client";
@@ -117,14 +117,14 @@ const cadastroLimiter = rateLimit({
   },
 });
 
-// Limita uploads por usuário autenticado (vindo de req.user via JWT) ou IP
+// Limita uploads por usuário autenticado (vindo de req.user via JWT) ou IP (com suporte seguro a IPv6)
 const uploadLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutos
   max: 20, // máximo de 20 uploads a cada 15 minutos
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) =>
-    req.user?.id ? `user:${req.user.id}` : req.ip || "unknown",
+    req.user?.id ? `user:${req.user.id}` : ipKeyGenerator(req.ip),
   message: {
     error: "Limite de uploads atingido. Tente novamente em alguns minutos.",
   },
