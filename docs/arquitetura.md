@@ -1,8 +1,3 @@
-Aconteceu porque o documento tem blocos de código internos (````mermaid` e ````text`), e eles fecharam o bloco externo antes da hora.
-
-Usando **4 crases** no bloco externo abaixo, você consegue copiar tudo de uma vez sem quebrar:
-
-```markdown
 # 🏗️ Arquitetura, Modelagem de Dados e ADRs — SauPet
 
 Este documento detalha a arquitetura técnica, as decisões arquiteturais (ADRs), a modelagem relacional e os contratos da API REST do **SauPet**.
@@ -219,5 +214,3 @@ Exceto pelas rotas públicas de cadastro e login, todos os endpoints exigem o ca
 ### 6.2 Fluxo de Navegação (`AppRoutes.tsx`)
 - **Pilha Pública (Usuário Deslogado):** restrita às telas `Login` e `Cadastro`, impedindo o acesso não autorizado às rotas internas.
 - **Pilha Privada (Usuário Autenticado):** libera acesso ao `Dashboard` e às telas secundárias `TelaCadastroPet`, `TelaCadastroVacinas`, `TelaConfiguracao` e `TelaAlterarInfoUser`, todas encapsuladas no `LayoutPrincipal` com sidebar responsiva.
-
-```
