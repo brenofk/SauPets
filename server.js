@@ -8,7 +8,6 @@ import jwt from "jsonwebtoken";
 import rateLimit from "express-rate-limit";
 import multer from "multer";
 import { createClient } from "@supabase/supabase-js";
-import path from "path";
 import { PrismaClient } from "@prisma/client";
 import swaggerUi from "swagger-ui-express";
 import { swaggerDocument } from "./swagger.js";
@@ -22,12 +21,17 @@ const supabase =
       )
     : null;
 const SUPABASE_BUCKET = process.env.SUPABASE_BUCKET || "pets";
+const SUPABASE_URL_BASE = process.env.SUPABASE_URL
+  ? process.env.SUPABASE_URL.replace(/\/+$/, "")
+  : "";
 
-const ALLOWED_MIME_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-]);
+const MIME_EXTENSAO_MAP = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+};
+
+const ALLOWED_MIME_TYPES = new Set(Object.keys(MIME_EXTENSAO_MAP));
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -187,6 +191,63 @@ function mascararCpf(cpf) {
     return "***.***.***-**";
   }
   return `***.${digitos.slice(3, 6)}.${digitos.slice(6, 9)}-**`;
+}
+
+// Verifica os magic bytes reais do arquivo para impedir spoofing de Content-Type
+function validarMagicBytes(buffer, mimeType) {
+  if (!Buffer.isBuffer(buffer)) return false;
+
+  if (mimeType === "image/jpeg") {
+    return (
+      buffer.length >= 3 &&
+      buffer[0] === 0xff &&
+      buffer[1] === 0xd8 &&
+      buffer[2] === 0xff
+    );
+  }
+
+  if (mimeType === "image/png") {
+    return (
+      buffer.length >= 8 &&
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47 &&
+      buffer[4] === 0x0d &&
+      buffer[5] === 0x0a &&
+      buffer[6] === 0x1a &&
+      buffer[7] === 0x0a
+    );
+  }
+
+  if (mimeType === "image/webp") {
+    return (
+      buffer.length >= 12 &&
+      buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+      buffer.subarray(8, 12).toString("ascii") === "WEBP"
+    );
+  }
+
+  return false;
+}
+
+// Aceita apenas null ou URLs HTTPS do bucket oficial na pasta do próprio usuário
+function validarFotoUrl(url, userId) {
+  if (url === null) return true;
+  if (typeof url !== "string" || !SUPABASE_URL_BASE) return false;
+  if (!url.startsWith("https://") || url.includes("..")) return false;
+
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") return false;
+  } catch {
+    return false;
+  }
+
+  const prefixoEsperado = `${SUPABASE_URL_BASE}/storage/v1/object/public/${SUPABASE_BUCKET}/${Number(
+    userId
+  )}/`;
+  return url.startsWith(prefixoEsperado);
 }
 
 function extrairCaminhoDoBucket(fotoUrl) {
@@ -381,6 +442,15 @@ app.put("/usuarios/:id", autenticarToken, async (req, res) => {
 
     const { nome, email, telefone, senha, cpf, foto_url } = req.body;
 
+    const fotoUrlNormalizada =
+      foto_url === undefined ? undefined : foto_url || null;
+    if (
+      fotoUrlNormalizada !== undefined &&
+      !validarFotoUrl(fotoUrlNormalizada, req.user.id)
+    ) {
+      return res.status(400).json({ error: "URL de foto inválida." });
+    }
+
     const usuarioExistente = await prisma.usuario.findUnique({
       where: { id: Number(req.user.id) },
     });
@@ -412,7 +482,10 @@ app.put("/usuarios/:id", autenticarToken, async (req, res) => {
         telefone: telefone ?? usuarioExistente.telefone,
         senha: senhaFinal,
         cpf: cpfNovo,
-        foto_url: foto_url !== undefined ? foto_url : usuarioExistente.foto_url,
+        foto_url:
+          fotoUrlNormalizada !== undefined
+            ? fotoUrlNormalizada
+            : usuarioExistente.foto_url,
       },
       select: {
         id: true,
@@ -425,9 +498,9 @@ app.put("/usuarios/:id", autenticarToken, async (req, res) => {
     });
 
     if (
-      foto_url !== undefined &&
+      fotoUrlNormalizada !== undefined &&
       usuarioExistente.foto_url &&
-      usuarioExistente.foto_url !== foto_url
+      usuarioExistente.foto_url !== fotoUrlNormalizada
     ) {
       await removerFotosDoBucket(usuarioExistente.foto_url);
     }
@@ -489,7 +562,13 @@ app.post("/upload", autenticarToken, uploadLimiter, (req, res) => {
     }
 
     try {
-      const ext = path.extname(req.file.originalname).toLowerCase() || ".jpg";
+      if (!validarMagicBytes(req.file.buffer, req.file.mimetype)) {
+        return res.status(400).json({
+          error: "Conteúdo do arquivo não corresponde a uma imagem válida.",
+        });
+      }
+
+      const ext = MIME_EXTENSAO_MAP[req.file.mimetype];
       const filePath = `${req.user.id}/${Date.now()}-${Math.round(
         Math.random() * 1e9
       )}${ext}`;
@@ -539,6 +618,11 @@ app.post("/pets", autenticarToken, async (req, res) => {
         .json({ error: "Nome, tipo de animal e sexo são obrigatórios." });
     }
 
+    const fotoUrlNormalizada = foto_url ? foto_url : null;
+    if (!validarFotoUrl(fotoUrlNormalizada, req.user.id)) {
+      return res.status(400).json({ error: "URL de foto inválida." });
+    }
+
     const novoPet = await prisma.pet.create({
       data: {
         nome: String(nome).trim(),
@@ -548,7 +632,7 @@ app.post("/pets", autenticarToken, async (req, res) => {
           peso !== undefined && peso !== "" && peso !== null
             ? Number(peso)
             : null,
-        foto_url: foto_url || null,
+        foto_url: fotoUrlNormalizada,
         usuario_id: Number(req.user.id),
       },
     });
@@ -602,6 +686,15 @@ app.put("/pets/:id", autenticarToken, async (req, res) => {
         .json({ error: "O sexo do pet deve ser 'M' ou 'F'." });
     }
 
+    const fotoUrlNormalizada =
+      foto_url === undefined ? undefined : foto_url || null;
+    if (
+      fotoUrlNormalizada !== undefined &&
+      !validarFotoUrl(fotoUrlNormalizada, req.user.id)
+    ) {
+      return res.status(400).json({ error: "URL de foto inválida." });
+    }
+
     const petAtualizado = await prisma.pet.update({
       where: { id: Number(id) },
       data: {
@@ -609,14 +702,17 @@ app.put("/pets/:id", autenticarToken, async (req, res) => {
         tipo,
         sexo: sexo ?? petExistente.sexo,
         peso: peso !== undefined && peso !== null ? Number(peso) : null,
-        foto_url: foto_url !== undefined ? foto_url : petExistente.foto_url,
+        foto_url:
+          fotoUrlNormalizada !== undefined
+            ? fotoUrlNormalizada
+            : petExistente.foto_url,
       },
     });
 
     if (
-      foto_url !== undefined &&
+      fotoUrlNormalizada !== undefined &&
       petExistente.foto_url &&
-      petExistente.foto_url !== foto_url
+      petExistente.foto_url !== fotoUrlNormalizada
     ) {
       await removerFotosDoBucket(petExistente.foto_url);
     }
