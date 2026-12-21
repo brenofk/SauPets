@@ -14,9 +14,9 @@ import {
   Pressable,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { StackNavigationProp } from "@react-navigation/stack";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RouteProp, useFocusEffect } from "@react-navigation/native";
-import { RootStackParamList } from "../../../types";
+import { RootStackParamList } from "../../routes/AppRoutes";
 import { AuthContext } from "../../contexts/AuthContext";
 import { API_URL } from "../../config/config";
 import { COLORS } from "../../estilos/cores";
@@ -26,7 +26,7 @@ import { LayoutPrincipal } from "../../components/LayoutPrincipal";
 import { validarOrdemDatasVacina } from "../../utils/validacoes";
 import { agendarLembretesVacina } from "../../services/notificacoes";
 
-type VacinasScreenNavigationProp = StackNavigationProp<
+type VacinasScreenNavigationProp = NativeStackNavigationProp<
   RootStackParamList,
   "TelaCadastroVacinas"
 >;

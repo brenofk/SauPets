@@ -18,7 +18,7 @@ import { RootStackParamList } from "../../routes/AppRoutes";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { API_URL } from "../../config/config";
 import { COLORS } from "../../estilos/cores";
-import ModalSucesso from "../../components/ModalSucesso";
+import ModalFeedback from "../../components/ModalFeedback";
 import { LayoutPrincipal } from "../../components/LayoutPrincipal";
 import { SeletorFoto } from "../../components/SeletorFoto";
 import { fazerUploadFoto } from "../../utils/uploadFoto";
@@ -391,12 +391,13 @@ export default function TelaAlterarInfoUser() {
         </View>
       </LayoutPrincipal>
 
-      <ModalSucesso
+      <ModalFeedback
         visible={modalSucessoVisible}
+        tipo="sucesso"
         titulo="Sucesso!"
         mensagem="Dados do usuário atualizados com sucesso!"
-        textoBotao="Continuar"
-        onClose={() => {
+        textoBotaoConfirmar="Continuar"
+        onFechar={() => {
           setModalSucessoVisible(false);
           navigation.navigate("TelaConfiguracao");
         }}
