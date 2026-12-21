@@ -11,6 +11,7 @@ import {
 import {
   View,
   Text,
+  Image,
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
@@ -34,6 +35,7 @@ type Pet = {
   tipo: string;
   sexo?: string;
   peso?: number | null;
+  foto_url?: string | null;
   created_at?: string;
 };
 
@@ -490,7 +492,15 @@ export default function Dashboard({ navigation, route }: Props) {
         {/* Cabeçalho */}
         <View style={styles.headerContainer}>
           <View style={styles.avatar}>
-            <Ionicons name="person" size={24} color={COLORS.primary} />
+            {user?.foto_url ? (
+              <Image
+                source={{ uri: user.foto_url }}
+                style={styles.avatarImage}
+                resizeMode="cover"
+              />
+            ) : (
+              <Ionicons name="person" size={24} color={COLORS.primary} />
+            )}
           </View>
           <View style={styles.headerTextGroup}>
             <Text style={styles.greetingLabel}>Bem-vindo!</Text>
@@ -567,7 +577,7 @@ export default function Dashboard({ navigation, route }: Props) {
         </View>
 
         {/* Lista de Pets */}
-        <Text style={styles.sectionTitle}>Pets Recentes</Text>
+        <Text style={styles.sectionTitle}>Meus Pets</Text>
         {loadingPets ? (
           <ActivityIndicator size="large" color={COLORS.primary} style={{ marginVertical: 16 }} />
         ) : recentPets.length === 0 ? (
@@ -579,15 +589,28 @@ export default function Dashboard({ navigation, route }: Props) {
           recentPets.map((item) => (
             <View key={item.id.toString()} style={styles.itemCard}>
               <TouchableOpacity
-                style={styles.itemCardInner}
+                style={styles.petCardInner}
                 onPress={() => handleEditPet(item)}
               >
-                <Text style={styles.itemTitle}>{item.nome}</Text>
-                <Text style={styles.itemSubtitle}>
-                  {item.tipo}
-                  {item.sexo ? ` • ${item.sexo}` : ""}
-                  {item.peso ? ` • ${item.peso} kg` : ""}
-                </Text>
+                {item.foto_url ? (
+                  <Image
+                    source={{ uri: item.foto_url }}
+                    style={styles.petAvatar}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <View style={styles.petAvatarPlaceholder}>
+                    <Ionicons name="paw-outline" size={20} color={COLORS.primary} />
+                  </View>
+                )}
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.itemTitle}>{item.nome}</Text>
+                  <Text style={styles.itemSubtitle}>
+                    {item.tipo}
+                    {item.sexo ? ` • ${item.sexo}` : ""}
+                    {item.peso ? ` • ${item.peso} kg` : ""}
+                  </Text>
+                </View>
               </TouchableOpacity>
               <View style={styles.itemButtons}>
                 <TouchableOpacity
@@ -609,7 +632,7 @@ export default function Dashboard({ navigation, route }: Props) {
         )}
 
         {/* Lista de Vacinas */}
-        <Text style={[styles.sectionTitle, { marginTop: 20 }]}>Vacinas Recentes</Text>
+        <Text style={[styles.sectionTitle, { marginTop: 20 }]}>Minhas Vacinas</Text>
         {vacinas.length === 0 ? (
           <View style={styles.emptyCard}>
             <Ionicons name="medkit-outline" size={28} color={COLORS.textSecondary} />
@@ -1027,6 +1050,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderWidth: 1,
     borderColor: COLORS.border,
+    overflow: "hidden",
+  },
+  avatarImage: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
   },
   headerTextGroup: {
     flex: 1,
@@ -1182,6 +1211,29 @@ const styles = StyleSheet.create({
   },
   itemCardInner: {
     flex: 1,
+  },
+  petCardInner: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  petAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  petAvatarPlaceholder: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: COLORS.primaryLight,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    justifyContent: "center",
+    alignItems: "center",
   },
   itemTitle: {
     fontSize: 15,
