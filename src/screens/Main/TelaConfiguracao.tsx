@@ -3,6 +3,7 @@ import React, { useContext, useState, useCallback } from "react";
 import {
   View,
   Text,
+  Image,
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
@@ -336,7 +337,15 @@ export default function TelaConfiguracao() {
             <View style={styles.card}>
               <View style={styles.accountSummary}>
                 <View style={styles.avatar}>
-                  <Ionicons name="person" size={20} color={COLORS.primary} />
+                  {user?.foto_url ? (
+                    <Image
+                      source={{ uri: user.foto_url }}
+                      style={styles.avatarImage}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <Ionicons name="person" size={20} color={COLORS.primary} />
+                  )}
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.accountName} numberOfLines={1}>
@@ -518,6 +527,12 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primaryLight,
     justifyContent: "center",
     alignItems: "center",
+    overflow: "hidden",
+  },
+  avatarImage: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
   },
   accountName: {
     fontSize: 16,
