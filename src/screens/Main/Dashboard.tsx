@@ -136,6 +136,9 @@ export default function Dashboard({ navigation, route }: Props) {
   const [editedFotoRemovida, setEditedFotoRemovida] = useState(false);
   const [salvandoPet, setSalvandoPet] = useState(false);
   const [erroEditarPet, setErroEditarPet] = useState<string | null>(null);
+  const [campoErroEditarPet, setCampoErroEditarPet] = useState<
+    "nome" | "peso" | null
+  >(null);
   const [petInputFocus, setPetInputFocus] = useState<"nome" | "peso" | null>(
     null
   );
@@ -146,6 +149,9 @@ export default function Dashboard({ navigation, route }: Props) {
   const [editedDataReforco, setEditedDataReforco] = useState("");
   const [editedVeterinario, setEditedVeterinario] = useState("");
   const [erroEditarVacina, setErroEditarVacina] = useState<string | null>(null);
+  const [campoErroEditarVacina, setCampoErroEditarVacina] = useState<
+    "nome" | "dataAplicacao" | "dataReforco" | null
+  >(null);
 
   const [selectedPet, setSelectedPet] = useState<Pet | null>(null);
   const [selectedVacina, setSelectedVacina] = useState<Vacina | null>(null);
@@ -276,11 +282,13 @@ export default function Dashboard({ navigation, route }: Props) {
     setEditedImagem(null);
     setEditedFotoRemovida(false);
     setErroEditarPet(null);
+    setCampoErroEditarPet(null);
     setEditPetModalVisible(true);
   };
 
   const fecharModalEditarPet = () => {
     setErroEditarPet(null);
+    setCampoErroEditarPet(null);
     setEditPetModalVisible(false);
   };
 
@@ -288,6 +296,7 @@ export default function Dashboard({ navigation, route }: Props) {
     if (!selectedPet) return;
 
     if (!editedNome.trim()) {
+      setCampoErroEditarPet("nome");
       setErroEditarPet("Informe o nome do pet antes de salvar.");
       return;
     }
@@ -296,12 +305,14 @@ export default function Dashboard({ navigation, route }: Props) {
     if (pesoNormalizado !== "") {
       const pesoNum = Number(pesoNormalizado);
       if (Number.isNaN(pesoNum) || pesoNum < 0) {
+        setCampoErroEditarPet("peso");
         setErroEditarPet("Informe um peso válido (ex: 4,5 ou 4.5).");
         return;
       }
     }
 
     setErroEditarPet(null);
+    setCampoErroEditarPet(null);
 
     try {
       setSalvandoPet(true);
@@ -364,11 +375,13 @@ export default function Dashboard({ navigation, route }: Props) {
     setEditedDataReforco(v.data_reforco ?? "");
     setEditedVeterinario(v.veterinario ?? "");
     setErroEditarVacina(null);
+    setCampoErroEditarVacina(null);
     setEditVacinaModalVisible(true);
   };
 
   const fecharModalEditarVacina = () => {
     setErroEditarVacina(null);
+    setCampoErroEditarVacina(null);
     setEditVacinaModalVisible(false);
   };
 
@@ -376,11 +389,13 @@ export default function Dashboard({ navigation, route }: Props) {
     if (!selectedVacina) return;
 
     if (!editedNomeVacina.trim()) {
+      setCampoErroEditarVacina("nome");
       setErroEditarVacina("Informe o nome da vacina antes de salvar.");
       return;
     }
 
     if (!editedDataAplicacao.trim()) {
+      setCampoErroEditarVacina("dataAplicacao");
       setErroEditarVacina("Informe a data de aplicação da vacina.");
       return;
     }
@@ -389,6 +404,7 @@ export default function Dashboard({ navigation, route }: Props) {
       editedDataReforco.trim() &&
       !validarOrdemDatasVacina(editedDataAplicacao, editedDataReforco)
     ) {
+      setCampoErroEditarVacina("dataReforco");
       setErroEditarVacina(
         "A data de reforço não pode ser anterior à data de aplicação."
       );
@@ -396,6 +412,7 @@ export default function Dashboard({ navigation, route }: Props) {
     }
 
     setErroEditarVacina(null);
+    setCampoErroEditarVacina(null);
 
     try {
       const vacinaEditando = selectedVacina;
@@ -966,12 +983,14 @@ export default function Dashboard({ navigation, route }: Props) {
               onChangeText={(texto) => {
                 setEditedNome(texto);
                 if (erroEditarPet) setErroEditarPet(null);
+                if (campoErroEditarPet === "nome") setCampoErroEditarPet(null);
               }}
               onFocus={() => setPetInputFocus("nome")}
               onBlur={() => setPetInputFocus(null)}
               style={[
                 styles.petTextInput,
                 petInputFocus === "nome" && styles.petInputFocused,
+                campoErroEditarPet === "nome" && styles.petInputError,
                 Platform.OS === "web" &&
                   ({ outlineStyle: "none" } as Record<string, unknown>),
               ]}
@@ -1070,6 +1089,7 @@ export default function Dashboard({ navigation, route }: Props) {
               style={[
                 styles.pesoWrapper,
                 petInputFocus === "peso" && styles.petInputFocused,
+                campoErroEditarPet === "peso" && styles.petInputError,
               ]}
             >
               <TextInput
@@ -1080,6 +1100,9 @@ export default function Dashboard({ navigation, route }: Props) {
                 onChangeText={(texto) => {
                   setEditedPeso(filtrarPesoDecimal(texto));
                   if (erroEditarPet) setErroEditarPet(null);
+                  if (campoErroEditarPet === "peso") {
+                    setCampoErroEditarPet(null);
+                  }
                 }}
                 onFocus={() => setPetInputFocus("peso")}
                 onBlur={() => setPetInputFocus(null)}
@@ -1172,8 +1195,14 @@ export default function Dashboard({ navigation, route }: Props) {
               onChangeText={(texto) => {
                 setEditedNomeVacina(texto);
                 if (erroEditarVacina) setErroEditarVacina(null);
+                if (campoErroEditarVacina === "nome") {
+                  setCampoErroEditarVacina(null);
+                }
               }}
-              style={styles.input}
+              style={[
+                styles.input,
+                campoErroEditarVacina === "nome" && styles.petInputError,
+              ]}
             />
 
             <SeletorData
@@ -1181,8 +1210,12 @@ export default function Dashboard({ navigation, route }: Props) {
               aoMudar={(novaData) => {
                 setEditedDataAplicacao(novaData);
                 if (erroEditarVacina) setErroEditarVacina(null);
+                if (campoErroEditarVacina === "dataAplicacao") {
+                  setCampoErroEditarVacina(null);
+                }
               }}
               placeholder="Data Aplicação"
+              temErro={campoErroEditarVacina === "dataAplicacao"}
             />
 
             <SeletorData
@@ -1190,8 +1223,12 @@ export default function Dashboard({ navigation, route }: Props) {
               aoMudar={(novaData) => {
                 setEditedDataReforco(novaData);
                 if (erroEditarVacina) setErroEditarVacina(null);
+                if (campoErroEditarVacina === "dataReforco") {
+                  setCampoErroEditarVacina(null);
+                }
               }}
               placeholder="Data Reforço"
+              temErro={campoErroEditarVacina === "dataReforco"}
             />
 
             <TextInput
