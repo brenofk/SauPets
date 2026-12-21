@@ -1,8 +1,11 @@
 // src/screens/Main/Dashboard.tsx
 import React, { useState, useContext, useCallback } from "react";
+import * as ImagePicker from "expo-image-picker";
 import { SeletorData } from "../../components/SeletorData";
 import { MenuLateral } from "../../components/MenuLateral";
+import { SeletorFoto } from "../../components/SeletorFoto";
 import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
+import { fazerUploadFoto } from "../../utils/uploadFoto";
 import {
   agendarLembretesVacina,
   cancelarLembretesVacina,
@@ -123,6 +126,13 @@ export default function Dashboard({ navigation, route }: Props) {
   const [editedTipo, setEditedTipo] = useState("Cachorro");
   const [editedSexo, setEditedSexo] = useState("M");
   const [editedPeso, setEditedPeso] = useState("");
+  const [editedFotoUrlAtual, setEditedFotoUrlAtual] = useState<string | null>(
+    null
+  );
+  const [editedImagem, setEditedImagem] =
+    useState<ImagePicker.ImagePickerAsset | null>(null);
+  const [editedFotoRemovida, setEditedFotoRemovida] = useState(false);
+  const [salvandoPet, setSalvandoPet] = useState(false);
   const [erroPesoPet, setErroPesoPet] = useState<string | null>(null);
   const [petInputFocus, setPetInputFocus] = useState<"nome" | "peso" | null>(
     null
@@ -192,9 +202,12 @@ export default function Dashboard({ navigation, route }: Props) {
 
       // Vacinas
       const vacinasResponse = await authFetch(`${API_URL}/vacinas/${user.id}`);
-      if (vacinasResponse.status === 401 || vacinasResponse.status === 403) return;
+      if (vacinasResponse.status === 401 || vacinasResponse.status === 403)
+        return;
       const vacinasDataRaw = await vacinasResponse.json();
-      const vacinasData: Vacina[] = Array.isArray(vacinasDataRaw) ? vacinasDataRaw : [];
+      const vacinasData: Vacina[] = Array.isArray(vacinasDataRaw)
+        ? vacinasDataRaw
+        : [];
       setVacinas(vacinasData);
 
       // Sincroniza notificações agendadas no aparelho
@@ -271,6 +284,9 @@ export default function Dashboard({ navigation, route }: Props) {
         ? String(pet.peso).replace(".", ",")
         : ""
     );
+    setEditedFotoUrlAtual(pet.foto_url ?? null);
+    setEditedImagem(null);
+    setEditedFotoRemovida(false);
     setErroPesoPet(null);
     setEditPetModalVisible(true);
   };
@@ -290,12 +306,26 @@ export default function Dashboard({ navigation, route }: Props) {
     }
 
     try {
-      const payload = {
+      setSalvandoPet(true);
+
+      let fotoUrlFinal: string | null | undefined = undefined;
+      if (editedImagem) {
+        fotoUrlFinal = await fazerUploadFoto(editedImagem, authFetch);
+      } else if (editedFotoRemovida) {
+        fotoUrlFinal = null;
+      }
+
+      const payload: Record<string, string | number | null> = {
         nome: editedNome,
         tipo: editedTipo,
         sexo: editedSexo,
         peso: pesoNormalizado !== "" ? Number(pesoNormalizado) : null,
       };
+
+      if (fotoUrlFinal !== undefined) {
+        payload.foto_url = fotoUrlFinal;
+      }
+
       const res = await authFetch(`${API_URL}/pets/${selectedPet.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -306,13 +336,22 @@ export default function Dashboard({ navigation, route }: Props) {
         return;
       }
       if (!res.ok) throw new Error("Erro ao atualizar pet");
+
       setEditPetModalVisible(false);
       setSelectedPet(null);
+      setEditedImagem(null);
+      setEditedFotoRemovida(false);
       await fetchDashboardData();
       mostrarFeedback("sucesso", "Sucesso!", "Pet atualizado com sucesso!");
-    } catch (error) {
+    } catch (error: any) {
       console.error("Erro ao salvar pet:", error);
-      mostrarFeedback("erro", "Erro", "Não foi possível atualizar o pet.");
+      mostrarFeedback(
+        "erro",
+        "Erro",
+        error?.message || "Não foi possível atualizar o pet."
+      );
+    } finally {
+      setSalvandoPet(false);
     }
   };
 
@@ -386,7 +425,9 @@ export default function Dashboard({ navigation, route }: Props) {
       const endpoint = confirmType === "pet" ? "pets" : "vacinas";
       const tipoExcluido = confirmType;
       const id = confirmItem.id;
-      const res = await authFetch(`${API_URL}/${endpoint}/${id}`, { method: "DELETE" });
+      const res = await authFetch(`${API_URL}/${endpoint}/${id}`, {
+        method: "DELETE",
+      });
       if (res.status === 401 || res.status === 403) {
         setConfirmModalVisible(false);
         return;
@@ -511,7 +552,11 @@ export default function Dashboard({ navigation, route }: Props) {
 
           {!isDesktop && (
             <TouchableOpacity style={styles.menuButton} onPress={openMenu}>
-              <Ionicons name="menu-outline" size={26} color={COLORS.textPrimary} />
+              <Ionicons
+                name="menu-outline"
+                size={26}
+                color={COLORS.textPrimary}
+              />
             </TouchableOpacity>
           )}
         </View>
@@ -524,7 +569,12 @@ export default function Dashboard({ navigation, route }: Props) {
         ) : (
           <View style={styles.statsGrid}>
             <View style={statCardResponsiveStyle}>
-              <View style={[styles.statIconBox, { backgroundColor: COLORS.primaryLight }]}>
+              <View
+                style={[
+                  styles.statIconBox,
+                  { backgroundColor: COLORS.primaryLight },
+                ]}
+              >
                 <Ionicons name="paw-outline" size={20} color={COLORS.primary} />
               </View>
               <Text style={styles.statValue}>{stats.totalPets}</Text>
@@ -532,7 +582,12 @@ export default function Dashboard({ navigation, route }: Props) {
             </View>
 
             <View style={statCardResponsiveStyle}>
-              <View style={[styles.statIconBox, { backgroundColor: COLORS.infoLight }]}>
+              <View
+                style={[
+                  styles.statIconBox,
+                  { backgroundColor: COLORS.infoLight },
+                ]}
+              >
                 <Ionicons name="medkit-outline" size={20} color={COLORS.info} />
               </View>
               <Text style={styles.statValue}>{stats.totalVaccines}</Text>
@@ -540,16 +595,34 @@ export default function Dashboard({ navigation, route }: Props) {
             </View>
 
             <View style={statCardResponsiveStyle}>
-              <View style={[styles.statIconBox, { backgroundColor: COLORS.warningLight }]}>
-                <Ionicons name="calendar-outline" size={20} color={COLORS.warning} />
+              <View
+                style={[
+                  styles.statIconBox,
+                  { backgroundColor: COLORS.warningLight },
+                ]}
+              >
+                <Ionicons
+                  name="calendar-outline"
+                  size={20}
+                  color={COLORS.warning}
+                />
               </View>
               <Text style={styles.statValue}>{stats.upcomingVaccines}</Text>
               <Text style={styles.statLabel}>Próximos 30 dias</Text>
             </View>
 
             <View style={statCardResponsiveStyle}>
-              <View style={[styles.statIconBox, { backgroundColor: COLORS.dangerLight }]}>
-                <Ionicons name="alert-circle-outline" size={20} color={COLORS.danger} />
+              <View
+                style={[
+                  styles.statIconBox,
+                  { backgroundColor: COLORS.dangerLight },
+                ]}
+              >
+                <Ionicons
+                  name="alert-circle-outline"
+                  size={20}
+                  color={COLORS.danger}
+                />
               </View>
               <Text style={styles.statValue}>{stats.overdueVaccines}</Text>
               <Text style={styles.statLabel}>Atrasadas</Text>
@@ -579,11 +652,21 @@ export default function Dashboard({ navigation, route }: Props) {
         {/* Lista de Pets */}
         <Text style={styles.sectionTitle}>Meus Pets</Text>
         {loadingPets ? (
-          <ActivityIndicator size="large" color={COLORS.primary} style={{ marginVertical: 16 }} />
+          <ActivityIndicator
+            size="large"
+            color={COLORS.primary}
+            style={{ marginVertical: 16 }}
+          />
         ) : recentPets.length === 0 ? (
           <View style={styles.emptyCard}>
-            <Ionicons name="paw-outline" size={28} color={COLORS.textSecondary} />
-            <Text style={styles.emptyCardText}>Nenhum pet cadastrado ainda.</Text>
+            <Ionicons
+              name="paw-outline"
+              size={28}
+              color={COLORS.textSecondary}
+            />
+            <Text style={styles.emptyCardText}>
+              Nenhum pet cadastrado ainda.
+            </Text>
           </View>
         ) : (
           recentPets.map((item) => (
@@ -600,7 +683,11 @@ export default function Dashboard({ navigation, route }: Props) {
                   />
                 ) : (
                   <View style={styles.petAvatarPlaceholder}>
-                    <Ionicons name="paw-outline" size={20} color={COLORS.primary} />
+                    <Ionicons
+                      name="paw-outline"
+                      size={20}
+                      color={COLORS.primary}
+                    />
                   </View>
                 )}
                 <View style={{ flex: 1 }}>
@@ -617,14 +704,22 @@ export default function Dashboard({ navigation, route }: Props) {
                   onPress={() => handleEditPet(item)}
                   style={styles.iconButton}
                 >
-                  <Ionicons name="pencil-outline" size={18} color={COLORS.primary} />
+                  <Ionicons
+                    name="pencil-outline"
+                    size={18}
+                    color={COLORS.primary}
+                  />
                 </TouchableOpacity>
 
                 <TouchableOpacity
                   onPress={() => requestDelete("pet", item)}
                   style={[styles.iconButton, styles.deleteIconButton]}
                 >
-                  <Ionicons name="trash-outline" size={18} color={COLORS.danger} />
+                  <Ionicons
+                    name="trash-outline"
+                    size={18}
+                    color={COLORS.danger}
+                  />
                 </TouchableOpacity>
               </View>
             </View>
@@ -632,11 +727,19 @@ export default function Dashboard({ navigation, route }: Props) {
         )}
 
         {/* Lista de Vacinas */}
-        <Text style={[styles.sectionTitle, { marginTop: 20 }]}>Minhas Vacinas</Text>
+        <Text style={[styles.sectionTitle, { marginTop: 20 }]}>
+          Minhas Vacinas
+        </Text>
         {vacinas.length === 0 ? (
           <View style={styles.emptyCard}>
-            <Ionicons name="medkit-outline" size={28} color={COLORS.textSecondary} />
-            <Text style={styles.emptyCardText}>Nenhuma vacina registrada ainda.</Text>
+            <Ionicons
+              name="medkit-outline"
+              size={28}
+              color={COLORS.textSecondary}
+            />
+            <Text style={styles.emptyCardText}>
+              Nenhuma vacina registrada ainda.
+            </Text>
           </View>
         ) : (
           vacinas.map((item) => (
@@ -646,7 +749,9 @@ export default function Dashboard({ navigation, route }: Props) {
                 onPress={() => handleEditVacina(item)}
               >
                 <Text style={styles.itemTitle}>{item.nome_vacina}</Text>
-                <Text style={styles.itemSubtitle}>Pet: {item.pet?.nome ?? "—"}</Text>
+                <Text style={styles.itemSubtitle}>
+                  Pet: {item.pet?.nome ?? "—"}
+                </Text>
                 <Text style={styles.itemMeta}>
                   Próxima dose:{" "}
                   {item.data_reforco
@@ -660,14 +765,22 @@ export default function Dashboard({ navigation, route }: Props) {
                   onPress={() => handleEditVacina(item)}
                   style={styles.iconButton}
                 >
-                  <Ionicons name="pencil-outline" size={18} color={COLORS.primary} />
+                  <Ionicons
+                    name="pencil-outline"
+                    size={18}
+                    color={COLORS.primary}
+                  />
                 </TouchableOpacity>
 
                 <TouchableOpacity
                   onPress={() => requestDelete("vacina", item)}
                   style={[styles.iconButton, styles.deleteIconButton]}
                 >
-                  <Ionicons name="trash-outline" size={18} color={COLORS.danger} />
+                  <Ionicons
+                    name="trash-outline"
+                    size={18}
+                    color={COLORS.danger}
+                  />
                 </TouchableOpacity>
               </View>
             </View>
@@ -768,11 +881,15 @@ export default function Dashboard({ navigation, route }: Props) {
         visible={editPetModalVisible}
         transparent
         animationType="fade"
-        onRequestClose={() => setEditPetModalVisible(false)}
+        onRequestClose={() => {
+          if (!salvandoPet) setEditPetModalVisible(false);
+        }}
       >
         <Pressable
           style={styles.overlay}
-          onPress={() => setEditPetModalVisible(false)}
+          onPress={() => {
+            if (!salvandoPet) setEditPetModalVisible(false);
+          }}
         >
           <Pressable
             style={styles.petModalCard}
@@ -799,6 +916,7 @@ export default function Dashboard({ navigation, route }: Props) {
                 activeOpacity={0.7}
                 onPress={() => setEditPetModalVisible(false)}
                 style={styles.petModalCloseBtn}
+                disabled={salvandoPet}
               >
                 <Ionicons
                   name="close"
@@ -831,7 +949,11 @@ export default function Dashboard({ navigation, route }: Props) {
             <Text style={styles.petFieldLabel}>Espécie</Text>
             <View style={styles.segmentedRow}>
               {[
-                { label: "Cachorro", value: "Cachorro", icon: "paw-outline" as const },
+                {
+                  label: "Cachorro",
+                  value: "Cachorro",
+                  icon: "paw-outline" as const,
+                },
                 { label: "Gato", value: "Gato", icon: "logo-octocat" as const },
               ].map((item) => {
                 const selecionado = editedTipo === item.value;
@@ -848,7 +970,9 @@ export default function Dashboard({ navigation, route }: Props) {
                     <Ionicons
                       name={item.icon}
                       size={18}
-                      color={selecionado ? COLORS.primary : COLORS.textSecondary}
+                      color={
+                        selecionado ? COLORS.primary : COLORS.textSecondary
+                      }
                     />
                     <Text
                       style={[
@@ -884,7 +1008,9 @@ export default function Dashboard({ navigation, route }: Props) {
                     <Ionicons
                       name={item.icon}
                       size={18}
-                      color={selecionado ? COLORS.primary : COLORS.textSecondary}
+                      color={
+                        selecionado ? COLORS.primary : COLORS.textSecondary
+                      }
                     />
                     <Text
                       style={[
@@ -939,23 +1065,58 @@ export default function Dashboard({ navigation, route }: Props) {
               <Text style={styles.petFieldError}>{erroPesoPet}</Text>
             )}
 
+            {/* Foto do pet */}
+            <SeletorFoto
+              label="Foto do pet"
+              imagemUri={
+                editedImagem?.uri ??
+                (editedFotoRemovida ? null : editedFotoUrlAtual)
+              }
+              formato="arredondado"
+              onSelecionar={(asset) => {
+                setEditedImagem(asset);
+                setEditedFotoRemovida(false);
+              }}
+              onRemover={() => {
+                setEditedImagem(null);
+                setEditedFotoRemovida(true);
+              }}
+              disabled={salvandoPet}
+            />
+
             {/* Ações */}
             <View style={styles.petModalActions}>
               <TouchableOpacity
                 activeOpacity={0.8}
                 style={[styles.petActionBtn, styles.petCancelBtn]}
                 onPress={() => setEditPetModalVisible(false)}
+                disabled={salvandoPet}
               >
                 <Text style={styles.petCancelText}>Cancelar</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
                 activeOpacity={0.8}
-                style={[styles.petActionBtn, styles.petSaveBtn]}
+                style={[
+                  styles.petActionBtn,
+                  styles.petSaveBtn,
+                  salvandoPet && { opacity: 0.7 },
+                ]}
                 onPress={saveEditedPet}
+                disabled={salvandoPet}
               >
-                <Ionicons name="checkmark" size={18} color={COLORS.surface} />
-                <Text style={styles.petSaveText}>Salvar</Text>
+                {salvandoPet ? (
+                  <ActivityIndicator size="small" color={COLORS.surface} />
+                ) : (
+                  <>
+                    <Ionicons
+                      name="checkmark"
+                      size={18}
+                      color={COLORS.surface}
+                    />
+                    <Text style={styles.petSaveText}>Salvar</Text>
+                  </>
+                )}
               </TouchableOpacity>
             </View>
           </Pressable>

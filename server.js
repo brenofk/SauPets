@@ -120,6 +120,73 @@ function mascararCpf(cpf) {
   return `***.${digitos.slice(3, 6)}.${digitos.slice(6, 9)}-**`;
 }
 
+function extrairCaminhoDoBucket(fotoUrl) {
+  if (!fotoUrl || typeof fotoUrl !== "string") return null;
+  const marcador = `/storage/v1/object/public/${SUPABASE_BUCKET}/`;
+  const indice = fotoUrl.indexOf(marcador);
+  if (indice === -1) return null;
+  return fotoUrl.slice(indice + marcador.length);
+}
+
+async function removerFotosDoBucket(fotoUrls) {
+  if (!supabase) return;
+  try {
+    const caminhos = [
+      ...new Set(
+        (Array.isArray(fotoUrls) ? fotoUrls : [fotoUrls])
+          .map(extrairCaminhoDoBucket)
+          .filter(Boolean)
+      ),
+    ];
+
+    if (caminhos.length === 0) return;
+
+    const { error } = await supabase.storage
+      .from(SUPABASE_BUCKET)
+      .remove(caminhos);
+
+    if (error) {
+      console.error("❌ Erro ao remover foto(s) do bucket:", error.message);
+    }
+  } catch (err) {
+    console.error("❌ Falha ao processar remoção de foto(s):", err);
+  }
+}
+
+async function limparPastaDoUsuario(usuarioId) {
+  if (!supabase) return;
+  try {
+    const pasta = String(usuarioId);
+    const { data: arquivos, error: listError } = await supabase.storage
+      .from(SUPABASE_BUCKET)
+      .list(pasta, { limit: 1000 });
+
+    if (listError) {
+      console.error(
+        "❌ Erro ao listar arquivos da pasta do usuário:",
+        listError.message
+      );
+      return;
+    }
+
+    if (!arquivos || arquivos.length === 0) return;
+
+    const caminhos = arquivos.map((arquivo) => `${pasta}/${arquivo.name}`);
+    const { error: removeError } = await supabase.storage
+      .from(SUPABASE_BUCKET)
+      .remove(caminhos);
+
+    if (removeError) {
+      console.error(
+        "❌ Erro ao remover arquivos da pasta do usuário:",
+        removeError.message
+      );
+    }
+  } catch (err) {
+    console.error("❌ Falha ao limpar pasta do usuário no bucket:", err);
+  }
+}
+
 // =======================
 // Usuários
 // =======================
@@ -288,6 +355,14 @@ app.put("/usuarios/:id", autenticarToken, async (req, res) => {
       },
     });
 
+    if (
+      foto_url !== undefined &&
+      usuarioExistente.foto_url &&
+      usuarioExistente.foto_url !== foto_url
+    ) {
+      await removerFotosDoBucket(usuarioExistente.foto_url);
+    }
+
     res.json({
       ...usuarioAtualizado,
       cpf: mascararCpf(usuarioAtualizado.cpf),
@@ -316,6 +391,8 @@ app.delete("/usuarios/:id", autenticarToken, async (req, res) => {
     }
 
     await prisma.usuario.delete({ where: { id: Number(req.user.id) } });
+    await limparPastaDoUsuario(req.user.id);
+
     res.json({ message: "Usuário deletado com sucesso" });
   } catch (error) {
     console.error("❌ Erro ao deletar usuário:", error);
@@ -382,9 +459,9 @@ app.post("/pets", autenticarToken, async (req, res) => {
     const { nome, tipo, sexo, peso, foto_url, usuarioId } = req.body;
 
     if (usuarioId !== undefined && Number(usuarioId) !== Number(req.user.id)) {
-      return res
-        .status(403)
-        .json({ error: "Acesso negado: não é permitido criar pet para outro usuário." });
+      return res.status(403).json({
+        error: "Acesso negado: não é permitido criar pet para outro usuário.",
+      });
     }
 
     if (!nome || !String(nome).trim() || !tipo || !["M", "F"].includes(sexo)) {
@@ -398,7 +475,10 @@ app.post("/pets", autenticarToken, async (req, res) => {
         nome: String(nome).trim(),
         tipo,
         sexo,
-        peso: peso !== undefined && peso !== "" && peso !== null ? Number(peso) : null,
+        peso:
+          peso !== undefined && peso !== "" && peso !== null
+            ? Number(peso)
+            : null,
         foto_url: foto_url || null,
         usuario_id: Number(req.user.id),
       },
@@ -464,6 +544,14 @@ app.put("/pets/:id", autenticarToken, async (req, res) => {
       },
     });
 
+    if (
+      foto_url !== undefined &&
+      petExistente.foto_url &&
+      petExistente.foto_url !== foto_url
+    ) {
+      await removerFotosDoBucket(petExistente.foto_url);
+    }
+
     res.json(petAtualizado);
   } catch (error) {
     console.error("❌ Erro ao atualizar pet:", error);
@@ -487,6 +575,8 @@ app.delete("/pets/:id", autenticarToken, async (req, res) => {
     }
 
     await prisma.pet.delete({ where: { id: Number(req.params.id) } });
+    await removerFotosDoBucket(petExistente.foto_url);
+
     res.json({ message: "Pet excluído com sucesso." });
   } catch (error) {
     console.error("❌ Erro ao deletar pet:", error);
