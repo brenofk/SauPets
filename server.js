@@ -190,6 +190,7 @@ app.post("/login", loginLimiter, async (req, res) => {
       email: usuario.email,
       telefone: usuario.telefone,
       cpf: mascararCpf(usuario.cpf),
+      foto_url: usuario.foto_url || null,
       token,
     });
   } catch (error) {
@@ -209,7 +210,14 @@ app.get("/usuarios/:id", autenticarToken, async (req, res) => {
 
     const usuario = await prisma.usuario.findUnique({
       where: { id: Number(req.user.id) },
-      select: { id: true, nome: true, email: true, telefone: true, cpf: true },
+      select: {
+        id: true,
+        nome: true,
+        email: true,
+        telefone: true,
+        cpf: true,
+        foto_url: true,
+      },
     });
     if (!usuario) {
       return res.status(404).json({ error: "Usuário não encontrado" });
@@ -235,7 +243,7 @@ app.put("/usuarios/:id", autenticarToken, async (req, res) => {
         .json({ error: "Acesso negado: recurso pertence a outro usuário." });
     }
 
-    const { nome, email, telefone, senha, cpf } = req.body;
+    const { nome, email, telefone, senha, cpf, foto_url } = req.body;
 
     const usuarioExistente = await prisma.usuario.findUnique({
       where: { id: Number(req.user.id) },
@@ -268,8 +276,16 @@ app.put("/usuarios/:id", autenticarToken, async (req, res) => {
         telefone: telefone ?? usuarioExistente.telefone,
         senha: senhaFinal,
         cpf: cpfNovo,
+        foto_url: foto_url !== undefined ? foto_url : usuarioExistente.foto_url,
       },
-      select: { id: true, nome: true, email: true, telefone: true, cpf: true },
+      select: {
+        id: true,
+        nome: true,
+        email: true,
+        telefone: true,
+        cpf: true,
+        foto_url: true,
+      },
     });
 
     res.json({

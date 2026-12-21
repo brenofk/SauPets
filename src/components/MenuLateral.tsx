@@ -11,6 +11,7 @@ import {
   ScrollView,
   Platform,
   useWindowDimensions,
+  Image,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Svg, { Circle, Ellipse, Path, G } from "react-native-svg";
@@ -22,7 +23,7 @@ type MenuLateralProps = {
   visible: boolean;
   slideAnim: Animated.Value;
   onClose: () => void;
-  user: { name?: string; email?: string } | null;
+  user: { name?: string; email?: string; foto_url?: string | null } | null;
   totalPets: number;
   onNavigateInicio: () => void;
   onNavigateCadastroPet: () => void;
@@ -220,11 +221,18 @@ export function MenuLateral({
         <View style={styles.tutorCard}>
           <View style={styles.tutorTopRow}>
             <View style={styles.tutorAvatar}>
-              <Ionicons
-                name="person-outline"
-                size={20}
-                color={COLORS.primary}
-              />
+              {user?.foto_url ? (
+                <Image
+                  source={{ uri: user.foto_url }}
+                  style={{ width: 40, height: 40, borderRadius: 20 }}
+                />
+              ) : (
+                <Ionicons
+                  name="person-outline"
+                  size={20}
+                  color={COLORS.primary}
+                />
+              )}
             </View>
             <View style={styles.tutorInfo}>
               <Text style={styles.tutorName} numberOfLines={1}>
@@ -496,12 +504,13 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   tutorAvatar: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: COLORS.primaryLight,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
   },
   tutorInfo: {
     flex: 1,

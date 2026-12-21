@@ -1,0 +1,195 @@
+// src/components/SeletorFoto.tsx
+import React from "react";
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  Image,
+  StyleSheet,
+  Platform,
+} from "react-native";
+import * as ImagePicker from "expo-image-picker";
+import { Ionicons } from "@expo/vector-icons";
+import { COLORS } from "../estilos/cores";
+
+type SeletorFotoProps = {
+  label?: string;
+  imagemUri?: string | null;
+  formato?: "circular" | "arredondado";
+  onSelecionar: (asset: ImagePicker.ImagePickerAsset) => void;
+  onRemover: () => void;
+  disabled?: boolean;
+};
+
+export function SeletorFoto({
+  label,
+  imagemUri,
+  formato = "arredondado",
+  onSelecionar,
+  onRemover,
+  disabled = false,
+}: SeletorFotoProps): React.ReactElement {
+  const handleEscolherFoto = async () => {
+    if (disabled) return;
+
+    if (Platform.OS !== "web") {
+      const permissao =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permissao.granted) {
+        return;
+      }
+    }
+
+    const resultado = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.7,
+    });
+
+    if (!resultado.canceled && resultado.assets && resultado.assets[0]) {
+      onSelecionar(resultado.assets[0]);
+    }
+  };
+
+  const borderRadius = formato === "circular" ? 36 : 14;
+  const iconeVazio: keyof typeof Ionicons.glyphMap =
+    formato === "circular" ? "person-outline" : "image-outline";
+
+  return (
+    <View style={styles.container}>
+      {label ? <Text style={styles.label}>{label}</Text> : null}
+
+      <View style={styles.row}>
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={handleEscolherFoto}
+          disabled={disabled}
+          style={[styles.previewBox, { borderRadius }]}
+        >
+          {imagemUri ? (
+            <Image
+              source={{ uri: imagemUri }}
+              style={[styles.previewImage, { borderRadius }]}
+            />
+          ) : (
+            <Ionicons
+              name={iconeVazio}
+              size={28}
+              color={COLORS.textSecondary}
+            />
+          )}
+        </TouchableOpacity>
+
+        <View style={styles.actionsCol}>
+          <View style={styles.buttonsRow}>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={handleEscolherFoto}
+              disabled={disabled}
+              style={[styles.uploadBtn, disabled && styles.disabledBtn]}
+            >
+              <Ionicons
+                name="cloud-upload-outline"
+                size={18}
+                color={COLORS.primary}
+              />
+              <Text style={styles.uploadBtnText}>
+                {imagemUri ? "Trocar foto" : "Adicionar foto"}
+              </Text>
+            </TouchableOpacity>
+
+            {imagemUri ? (
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={onRemover}
+                disabled={disabled}
+                style={[styles.removeBtn, disabled && styles.disabledBtn]}
+                accessibilityLabel="Remover foto"
+              >
+                <Ionicons
+                  name="trash-outline"
+                  size={18}
+                  color={COLORS.danger}
+                />
+              </TouchableOpacity>
+            ) : null}
+          </View>
+
+          <Text style={styles.helperText}>JPG, PNG ou WebP • máx. 5 MB</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    marginBottom: 14,
+  },
+  label: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: COLORS.textPrimary,
+    marginBottom: 8,
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+  },
+  previewBox: {
+    width: 72,
+    height: 72,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  previewImage: {
+    width: 72,
+    height: 72,
+  },
+  actionsCol: {
+    flex: 1,
+    gap: 6,
+  },
+  buttonsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  uploadBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: COLORS.primaryLight,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 10,
+  },
+  uploadBtnText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: COLORS.primary,
+  },
+  removeBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: COLORS.dangerLight,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  disabledBtn: {
+    opacity: 0.6,
+  },
+  helperText: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+  },
+});

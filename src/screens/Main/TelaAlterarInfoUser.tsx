@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
 import { useAuth } from "../../contexts/AuthContext";
 import { useNavigation } from "@react-navigation/native";
 import { RootStackParamList } from "../../routes/AppRoutes";
@@ -19,6 +20,8 @@ import { API_URL } from "../../config/config";
 import { COLORS } from "../../estilos/cores";
 import ModalSucesso from "../../components/ModalSucesso";
 import { LayoutPrincipal } from "../../components/LayoutPrincipal";
+import { SeletorFoto } from "../../components/SeletorFoto";
+import { fazerUploadFoto } from "../../utils/uploadFoto";
 
 type NavigationProps = NativeStackNavigationProp<RootStackParamList>;
 
@@ -81,6 +84,10 @@ export default function TelaAlterarInfoUser() {
   const [senha, setSenha] = useState("");
   const [telefone, setTelefone] = useState("");
   const [cpf, setCpf] = useState("");
+  const [fotoUrlAtual, setFotoUrlAtual] = useState<string | null>(null);
+  const [imagemSelecionada, setImagemSelecionada] =
+    useState<ImagePicker.ImagePickerAsset | null>(null);
+  const [fotoRemovida, setFotoRemovida] = useState(false);
 
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const [erro, setErro] = useState(false);
@@ -106,6 +113,7 @@ export default function TelaAlterarInfoUser() {
         setEmail(data.email || "");
         setTelefone(formatarTelefoneDdi(data.telefone || ""));
         setCpf(data.cpf || "");
+        setFotoUrlAtual(data.foto_url || null);
       })
       .catch(() => {
         setErro(true);
@@ -136,7 +144,15 @@ export default function TelaAlterarInfoUser() {
 
     try {
       setLoading(true);
-      const payload: Record<string, string> = {
+
+      let fotoUrlFinal: string | null | undefined = undefined;
+      if (imagemSelecionada) {
+        fotoUrlFinal = await fazerUploadFoto(imagemSelecionada, authFetch);
+      } else if (fotoRemovida) {
+        fotoUrlFinal = null;
+      }
+
+      const payload: Record<string, string | null> = {
         nome: nome.trim(),
         email: email.trim(),
         telefone: telefoneNumerico,
@@ -145,6 +161,10 @@ export default function TelaAlterarInfoUser() {
 
       if (senha.length > 0) {
         payload.senha = senha;
+      }
+
+      if (fotoUrlFinal !== undefined) {
+        payload.foto_url = fotoUrlFinal;
       }
 
       const response = await authFetch(`${API_URL}/usuarios/${user?.id}`, {
@@ -157,12 +177,20 @@ export default function TelaAlterarInfoUser() {
 
       if (response.ok) {
         const updatedData = await response.json().catch(() => ({}));
+        const novaFotoUrl =
+          fotoUrlFinal !== undefined
+            ? fotoUrlFinal
+            : updatedData.foto_url ?? fotoUrlAtual;
         await updateUser({
           name: nome.trim(),
           email: email.trim(),
           telefone: telefoneNumerico,
           cpf: updatedData.cpf || cpf.trim(),
+          foto_url: novaFotoUrl,
         });
+        setFotoUrlAtual(novaFotoUrl);
+        setImagemSelecionada(null);
+        setFotoRemovida(false);
         setModalSucessoVisible(true);
       } else {
         const errorData = await response.json().catch(() => ({}));
@@ -171,10 +199,10 @@ export default function TelaAlterarInfoUser() {
           errorData.error || "Não foi possível atualizar as informações."
         );
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error(error);
       setErro(true);
-      setMensagemErro("Erro de conexão com o servidor.");
+      setMensagemErro(error?.message || "Erro de conexão com o servidor.");
     } finally {
       setLoading(false);
     }
@@ -223,6 +251,23 @@ export default function TelaAlterarInfoUser() {
         )}
       >
         <View style={styles.card}>
+          <SeletorFoto
+            label="Foto de perfil"
+            imagemUri={
+              imagemSelecionada?.uri ?? (fotoRemovida ? null : fotoUrlAtual)
+            }
+            formato="circular"
+            onSelecionar={(asset) => {
+              setImagemSelecionada(asset);
+              setFotoRemovida(false);
+            }}
+            onRemover={() => {
+              setImagemSelecionada(null);
+              setFotoRemovida(true);
+            }}
+            disabled={loading}
+          />
+
           <Text style={styles.label}>Nome completo</Text>
           <TextInput
             style={[styles.input, erro && !nome.trim() && styles.inputError]}

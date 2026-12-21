@@ -15,6 +15,7 @@ type User = {
   email: string;
   telefone?: string;
   cpf?: string;
+  foto_url?: string | null;
 };
 
 type AuthContextType = {
@@ -77,6 +78,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         email: data.email || "",
         telefone: data.telefone || undefined,
         cpf: data.cpf || undefined,
+        foto_url: data.foto_url || null,
       };
 
       const userToken: string = data.token;

@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../../routes/AppRoutes";
@@ -18,6 +19,8 @@ import { AuthContext } from "../../contexts/AuthContext";
 import { API_URL } from "../../config/config";
 import { COLORS } from "../../estilos/cores";
 import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
+import { SeletorFoto } from "../../components/SeletorFoto";
+import { fazerUploadFoto } from "../../utils/uploadFoto";
 import { LayoutPrincipal } from "../../components/LayoutPrincipal";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -45,7 +48,8 @@ const TelaCadastroPet = () => {
   const [tipoAnimal, setTipoAnimal] = useState("");
   const [sexo, setSexo] = useState("");
   const [peso, setPeso] = useState(""); // opcional
-  const [fotoUrl, setFotoUrl] = useState(""); // opcional
+  const [imagemSelecionada, setImagemSelecionada] =
+    useState<ImagePicker.ImagePickerAsset | null>(null);
 
   // Estados de validação e carregamento
   const [erroNome, setErroNome] = useState(false);
@@ -125,17 +129,21 @@ const TelaCadastroPet = () => {
       }
     }
 
-    const novoPet = {
-      nome: nomePet.trim(),
-      tipo: tipoAnimal,
-      sexo,
-      peso: pesoNormalizado !== "" ? Number(pesoNormalizado) : null,
-      foto_url: fotoUrl.trim() || null,
-      usuarioId: user.id,
-    };
-
     try {
       setLoading(true);
+      const urlFinal = imagemSelecionada
+        ? await fazerUploadFoto(imagemSelecionada, authFetch)
+        : null;
+
+      const novoPet = {
+        nome: nomePet.trim(),
+        tipo: tipoAnimal,
+        sexo,
+        peso: pesoNormalizado !== "" ? Number(pesoNormalizado) : null,
+        foto_url: urlFinal,
+        usuarioId: user.id,
+      };
+
       const response = await authFetch(`${API_URL}/pets`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -150,7 +158,7 @@ const TelaCadastroPet = () => {
       setTipoAnimal("");
       setSexo("");
       setPeso("");
-      setFotoUrl("");
+      setImagemSelecionada(null);
       setErroNome(false);
       setErroTipo(false);
       setErroSexo(false);
@@ -161,9 +169,13 @@ const TelaCadastroPet = () => {
         "Pet cadastrado com sucesso!",
         true
       );
-    } catch (error) {
+    } catch (error: any) {
       console.error(error);
-      mostrarFeedback("erro", "Erro", "Não foi possível cadastrar o pet.");
+      mostrarFeedback(
+        "erro",
+        "Erro",
+        error?.message || "Não foi possível cadastrar o pet."
+      );
     } finally {
       setLoading(false);
     }
@@ -327,17 +339,14 @@ const TelaCadastroPet = () => {
             onChangeText={(texto) => setPeso(filtrarPesoDecimal(texto))}
           />
 
-          {/* URL da foto */}
-          <Text style={styles.label}>
-            URL da foto <Text style={styles.optional}>(opcional)</Text>
-          </Text>
-          <TextInput
-            placeholder="Ex: https://..."
-            placeholderTextColor={COLORS.textSecondary}
-            style={styles.input}
-            autoCapitalize="none"
-            value={fotoUrl}
-            onChangeText={setFotoUrl}
+          {/* Foto do pet */}
+          <SeletorFoto
+            label="Foto do pet"
+            imagemUri={imagemSelecionada?.uri ?? null}
+            formato="arredondado"
+            onSelecionar={setImagemSelecionada}
+            onRemover={() => setImagemSelecionada(null)}
+            disabled={loading}
           />
 
           {/* Botão Principal */}
