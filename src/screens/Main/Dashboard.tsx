@@ -135,7 +135,7 @@ export default function Dashboard({ navigation, route }: Props) {
     useState<ImagePicker.ImagePickerAsset | null>(null);
   const [editedFotoRemovida, setEditedFotoRemovida] = useState(false);
   const [salvandoPet, setSalvandoPet] = useState(false);
-  const [erroPesoPet, setErroPesoPet] = useState<string | null>(null);
+  const [erroEditarPet, setErroEditarPet] = useState<string | null>(null);
   const [petInputFocus, setPetInputFocus] = useState<"nome" | "peso" | null>(
     null
   );
@@ -145,6 +145,7 @@ export default function Dashboard({ navigation, route }: Props) {
   const [editedDataAplicacao, setEditedDataAplicacao] = useState("");
   const [editedDataReforco, setEditedDataReforco] = useState("");
   const [editedVeterinario, setEditedVeterinario] = useState("");
+  const [erroEditarVacina, setErroEditarVacina] = useState<string | null>(null);
 
   const [selectedPet, setSelectedPet] = useState<Pet | null>(null);
   const [selectedVacina, setSelectedVacina] = useState<Vacina | null>(null);
@@ -274,19 +275,20 @@ export default function Dashboard({ navigation, route }: Props) {
     setEditedFotoUrlAtual(pet.foto_url ?? null);
     setEditedImagem(null);
     setEditedFotoRemovida(false);
-    setErroPesoPet(null);
+    setErroEditarPet(null);
     setEditPetModalVisible(true);
+  };
+
+  const fecharModalEditarPet = () => {
+    setErroEditarPet(null);
+    setEditPetModalVisible(false);
   };
 
   const saveEditedPet = async () => {
     if (!selectedPet) return;
 
     if (!editedNome.trim()) {
-      mostrarFeedback(
-        "erro",
-        "Nome obrigatório",
-        "Informe o nome do pet antes de salvar."
-      );
+      setErroEditarPet("Informe o nome do pet antes de salvar.");
       return;
     }
 
@@ -294,12 +296,12 @@ export default function Dashboard({ navigation, route }: Props) {
     if (pesoNormalizado !== "") {
       const pesoNum = Number(pesoNormalizado);
       if (Number.isNaN(pesoNum) || pesoNum < 0) {
-        const msg = "Informe um peso válido (ex: 4,5 ou 4.5).";
-        setErroPesoPet(msg);
-        mostrarFeedback("erro", "Peso inválido", msg);
+        setErroEditarPet("Informe um peso válido (ex: 4,5 ou 4.5).");
         return;
       }
     }
+
+    setErroEditarPet(null);
 
     try {
       setSalvandoPet(true);
@@ -341,6 +343,7 @@ export default function Dashboard({ navigation, route }: Props) {
       mostrarFeedback("sucesso", "Sucesso!", "Pet atualizado com sucesso!");
     } catch (error: any) {
       console.error("Erro ao salvar pet:", error);
+      setEditPetModalVisible(false);
       mostrarFeedback(
         "erro",
         "Erro",
@@ -360,27 +363,25 @@ export default function Dashboard({ navigation, route }: Props) {
     setEditedDataAplicacao(v.data_aplicacao ?? "");
     setEditedDataReforco(v.data_reforco ?? "");
     setEditedVeterinario(v.veterinario ?? "");
+    setErroEditarVacina(null);
     setEditVacinaModalVisible(true);
+  };
+
+  const fecharModalEditarVacina = () => {
+    setErroEditarVacina(null);
+    setEditVacinaModalVisible(false);
   };
 
   const saveEditedVacina = async () => {
     if (!selectedVacina) return;
 
     if (!editedNomeVacina.trim()) {
-      mostrarFeedback(
-        "erro",
-        "Nome obrigatório",
-        "Informe o nome da vacina antes de salvar."
-      );
+      setErroEditarVacina("Informe o nome da vacina antes de salvar.");
       return;
     }
 
     if (!editedDataAplicacao.trim()) {
-      mostrarFeedback(
-        "erro",
-        "Data obrigatória",
-        "Informe a data de aplicação da vacina."
-      );
+      setErroEditarVacina("Informe a data de aplicação da vacina.");
       return;
     }
 
@@ -388,13 +389,13 @@ export default function Dashboard({ navigation, route }: Props) {
       editedDataReforco.trim() &&
       !validarOrdemDatasVacina(editedDataAplicacao, editedDataReforco)
     ) {
-      mostrarFeedback(
-        "erro",
-        "Datas inválidas",
+      setErroEditarVacina(
         "A data de reforço não pode ser anterior à data de aplicação."
       );
       return;
     }
+
+    setErroEditarVacina(null);
 
     try {
       const vacinaEditando = selectedVacina;
@@ -432,6 +433,7 @@ export default function Dashboard({ navigation, route }: Props) {
       mostrarFeedback("sucesso", "Sucesso!", "Vacina atualizada com sucesso!");
     } catch (error) {
       console.error("Erro ao salvar vacina:", error);
+      setEditVacinaModalVisible(false);
       mostrarFeedback("erro", "Erro", "Não foi possível atualizar a vacina.");
     }
   };
@@ -909,13 +911,13 @@ export default function Dashboard({ navigation, route }: Props) {
         transparent
         animationType="fade"
         onRequestClose={() => {
-          if (!salvandoPet) setEditPetModalVisible(false);
+          if (!salvandoPet) fecharModalEditarPet();
         }}
       >
         <Pressable
           style={styles.overlay}
           onPress={() => {
-            if (!salvandoPet) setEditPetModalVisible(false);
+            if (!salvandoPet) fecharModalEditarPet();
           }}
         >
           <Pressable
@@ -941,7 +943,7 @@ export default function Dashboard({ navigation, route }: Props) {
               </View>
               <TouchableOpacity
                 activeOpacity={0.7}
-                onPress={() => setEditPetModalVisible(false)}
+                onPress={fecharModalEditarPet}
                 style={styles.petModalCloseBtn}
                 disabled={salvandoPet}
               >
@@ -961,7 +963,10 @@ export default function Dashboard({ navigation, route }: Props) {
               placeholder="Ex: Rex"
               placeholderTextColor={COLORS.textSecondary}
               value={editedNome}
-              onChangeText={setEditedNome}
+              onChangeText={(texto) => {
+                setEditedNome(texto);
+                if (erroEditarPet) setErroEditarPet(null);
+              }}
               onFocus={() => setPetInputFocus("nome")}
               onBlur={() => setPetInputFocus(null)}
               style={[
@@ -1065,8 +1070,6 @@ export default function Dashboard({ navigation, route }: Props) {
               style={[
                 styles.pesoWrapper,
                 petInputFocus === "peso" && styles.petInputFocused,
-                Boolean(erroPesoPet) && styles.petInputError,
-                Boolean(erroPesoPet) && { marginBottom: 6 },
               ]}
             >
               <TextInput
@@ -1076,7 +1079,7 @@ export default function Dashboard({ navigation, route }: Props) {
                 value={editedPeso}
                 onChangeText={(texto) => {
                   setEditedPeso(filtrarPesoDecimal(texto));
-                  if (erroPesoPet) setErroPesoPet(null);
+                  if (erroEditarPet) setErroEditarPet(null);
                 }}
                 onFocus={() => setPetInputFocus("peso")}
                 onBlur={() => setPetInputFocus(null)}
@@ -1088,9 +1091,6 @@ export default function Dashboard({ navigation, route }: Props) {
               />
               <Text style={styles.pesoSuffix}>kg</Text>
             </View>
-            {erroPesoPet && (
-              <Text style={styles.petFieldError}>{erroPesoPet}</Text>
-            )}
 
             {/* Foto do pet */}
             <SeletorFoto
@@ -1111,12 +1111,16 @@ export default function Dashboard({ navigation, route }: Props) {
               disabled={salvandoPet}
             />
 
+            {erroEditarPet && (
+              <Text style={styles.modalInlineError}>{erroEditarPet}</Text>
+            )}
+
             {/* Ações */}
             <View style={styles.petModalActions}>
               <TouchableOpacity
                 activeOpacity={0.8}
                 style={[styles.petActionBtn, styles.petCancelBtn]}
-                onPress={() => setEditPetModalVisible(false)}
+                onPress={fecharModalEditarPet}
                 disabled={salvandoPet}
               >
                 <Text style={styles.petCancelText}>Cancelar</Text>
@@ -1152,7 +1156,12 @@ export default function Dashboard({ navigation, route }: Props) {
 
       {/* ============================================ */}
       {/* Modal de edição Vacina */}
-      <Modal visible={editVacinaModalVisible} transparent animationType="fade">
+      <Modal
+        visible={editVacinaModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={fecharModalEditarVacina}
+      >
         <View style={styles.overlay}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Editar Vacina</Text>
@@ -1160,19 +1169,28 @@ export default function Dashboard({ navigation, route }: Props) {
             <TextInput
               placeholder="Nome da Vacina"
               value={editedNomeVacina}
-              onChangeText={setEditedNomeVacina}
+              onChangeText={(texto) => {
+                setEditedNomeVacina(texto);
+                if (erroEditarVacina) setErroEditarVacina(null);
+              }}
               style={styles.input}
             />
 
             <SeletorData
               valor={editedDataAplicacao}
-              aoMudar={setEditedDataAplicacao}
+              aoMudar={(novaData) => {
+                setEditedDataAplicacao(novaData);
+                if (erroEditarVacina) setErroEditarVacina(null);
+              }}
               placeholder="Data Aplicação"
             />
 
             <SeletorData
               valor={editedDataReforco}
-              aoMudar={setEditedDataReforco}
+              aoMudar={(novaData) => {
+                setEditedDataReforco(novaData);
+                if (erroEditarVacina) setErroEditarVacina(null);
+              }}
               placeholder="Data Reforço"
             />
 
@@ -1183,10 +1201,14 @@ export default function Dashboard({ navigation, route }: Props) {
               style={styles.input}
             />
 
+            {erroEditarVacina && (
+              <Text style={styles.modalInlineError}>{erroEditarVacina}</Text>
+            )}
+
             <View style={styles.modalButtons}>
               <TouchableOpacity
                 style={[styles.modalButton, styles.modalCancelButton]}
-                onPress={() => setEditVacinaModalVisible(false)}
+                onPress={fecharModalEditarVacina}
               >
                 <Text style={styles.modalCancelText}>Cancelar</Text>
               </TouchableOpacity>
@@ -1599,6 +1621,14 @@ const styles = StyleSheet.create({
     color: COLORS.danger,
     fontWeight: "500",
     marginBottom: 14,
+  },
+  modalInlineError: {
+    fontSize: 13,
+    color: COLORS.danger,
+    fontWeight: "600",
+    marginTop: 2,
+    marginBottom: 10,
+    textAlign: "center",
   },
   petTextInput: {
     borderWidth: 1,
