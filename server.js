@@ -2,6 +2,7 @@
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
+import helmet from "helmet";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import rateLimit from "express-rate-limit";
@@ -46,19 +47,51 @@ const upload = multer({
 
 const prisma = new PrismaClient();
 const SALT_ROUNDS = 10;
-const JWT_SECRET =
-  process.env.JWT_SECRET || "saupet_dev_secret_key_change_in_production";
+const IS_PRODUCTION = process.env.NODE_ENV === "production";
 
-app.use(cors());
+// Em produção, impede o startup se JWT_SECRET estiver ausente ou curta
+const envJwtSecret = process.env.JWT_SECRET?.trim();
+if (IS_PRODUCTION && (!envJwtSecret || envJwtSecret.length < 32)) {
+  console.error(
+    "❌ Erro fatal: defina JWT_SECRET com pelo menos 32 caracteres em produção."
+  );
+  process.exit(1);
+}
+
+const JWT_SECRET =
+  envJwtSecret || "saupet_dev_secret_key_change_in_production";
+
+// Headers HTTP de segurança aplicados antes das rotas
+app.use(helmet());
+
+// Restringe origens CORS via CORS_ORIGINS; em dev mantém portas padrão do Expo
+const origensPermitidas = process.env.CORS_ORIGINS
+  ? process.env.CORS_ORIGINS.split(",")
+      .map((origem) => origem.trim())
+      .filter(Boolean)
+  : ["http://localhost:8081", "http://localhost:19006"];
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Permite clientes nativos/CLI sem header Origin ou origens autorizadas
+      if (!origin || origensPermitidas.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error("Origem não permitida pelo CORS."));
+    },
+  })
+);
 app.use(express.json());
 
-if (process.env.NODE_ENV !== "production") {
+if (!IS_PRODUCTION) {
   app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 }
 
 // =======================
 // Rate Limiting (Hardening)
 // =======================
+// Limita tentativas de login para mitigar força bruta
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutos
   max: 10, // máximo de 10 tentativas por IP
@@ -66,6 +99,30 @@ const loginLimiter = rateLimit({
   legacyHeaders: false,
   message: {
     error: "Muitas tentativas de login. Tente novamente em 15 minutos.",
+  },
+});
+
+// Limita criação de contas para mitigar enumeração e spam
+const cadastroLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hora
+  max: 5, // máximo de 5 cadastros por hora por IP
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: "Muitas tentativas de cadastro. Tente novamente em 1 hora.",
+  },
+});
+
+// Limita uploads por usuário autenticado (vindo de req.user via JWT) ou IP
+const uploadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutos
+  max: 20, // máximo de 20 uploads a cada 15 minutos
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) =>
+    req.user?.id ? `user:${req.user.id}` : req.ip || "unknown",
+  message: {
+    error: "Limite de uploads atingido. Tente novamente em alguns minutos.",
   },
 });
 
@@ -99,6 +156,18 @@ function autenticarToken(req, res, next) {
 // =======================
 // Funções auxiliares
 // =======================
+// Sanitiza logs em produção para evitar vazamento de detalhes internos/dados pessoais
+function logErro(contexto, error) {
+  if (IS_PRODUCTION) {
+    console.error(`❌ ${contexto}:`, {
+      message: error?.message || "Erro desconhecido",
+      code: error?.code || undefined,
+    });
+  } else {
+    console.error(`❌ ${contexto}:`, error);
+  }
+}
+
 function parseDate(dateStr) {
   if (!dateStr) return null;
   const d = new Date(dateStr);
@@ -191,8 +260,8 @@ async function limparPastaDoUsuario(usuarioId) {
 // Usuários
 // =======================
 
-// Criar novo usuário (público)
-app.post("/usuarios", async (req, res) => {
+// Criar novo usuário (público + rate limit)
+app.post("/usuarios", cadastroLimiter, async (req, res) => {
   try {
     const { nome, cpf, email, telefone, senha } = req.body;
 
@@ -225,7 +294,7 @@ app.post("/usuarios", async (req, res) => {
 
     res.status(201).json({ id: novoUsuario.id });
   } catch (error) {
-    console.error("❌ Erro ao cadastrar usuário:", error);
+    logErro("Erro ao cadastrar usuário", error);
     res.status(500).json({ error: "Erro ao cadastrar usuário" });
   }
 });
@@ -261,7 +330,7 @@ app.post("/login", loginLimiter, async (req, res) => {
       token,
     });
   } catch (error) {
-    console.error("❌ Erro ao fazer login:", error);
+    logErro("Erro ao fazer login", error);
     res.status(500).json({ error: "Erro ao fazer login" });
   }
 });
@@ -295,7 +364,7 @@ app.get("/usuarios/:id", autenticarToken, async (req, res) => {
       cpf: mascararCpf(usuario.cpf),
     });
   } catch (error) {
-    console.error("❌ Erro ao buscar usuário:", error);
+    logErro("Erro ao buscar usuário", error);
     res.status(500).json({ error: "Erro ao buscar usuário" });
   }
 });
@@ -368,7 +437,7 @@ app.put("/usuarios/:id", autenticarToken, async (req, res) => {
       cpf: mascararCpf(usuarioAtualizado.cpf),
     });
   } catch (error) {
-    console.error("❌ Erro ao atualizar usuário:", error);
+    logErro("Erro ao atualizar usuário", error);
     res.status(500).json({ error: "Erro ao atualizar usuário" });
   }
 });
@@ -395,7 +464,7 @@ app.delete("/usuarios/:id", autenticarToken, async (req, res) => {
 
     res.json({ message: "Usuário deletado com sucesso" });
   } catch (error) {
-    console.error("❌ Erro ao deletar usuário:", error);
+    logErro("Erro ao deletar usuário", error);
     res.status(500).json({ error: "Erro ao deletar usuário" });
   }
 });
@@ -403,7 +472,7 @@ app.delete("/usuarios/:id", autenticarToken, async (req, res) => {
 // =======================
 // Upload de Fotos (Supabase Storage)
 // =======================
-app.post("/upload", autenticarToken, (req, res) => {
+app.post("/upload", autenticarToken, uploadLimiter, (req, res) => {
   upload.single("foto")(req, res, async (err) => {
     if (err) {
       return res.status(400).json({ error: err.message || "Erro no upload." });
@@ -433,7 +502,7 @@ app.post("/upload", autenticarToken, (req, res) => {
         });
 
       if (uploadError) {
-        console.error("❌ Erro no upload para o Supabase:", uploadError);
+        logErro("Erro no upload para o Supabase", uploadError);
         return res
           .status(500)
           .json({ error: "Erro ao salvar imagem no Supabase Storage." });
@@ -445,7 +514,7 @@ app.post("/upload", autenticarToken, (req, res) => {
 
       return res.status(201).json({ url: data.publicUrl, path: filePath });
     } catch (error) {
-      console.error("❌ Erro inesperado no upload:", error);
+      logErro("Erro inesperado no upload", error);
       return res.status(500).json({ error: "Erro ao processar upload." });
     }
   });
@@ -486,7 +555,7 @@ app.post("/pets", autenticarToken, async (req, res) => {
 
     res.json(novoPet);
   } catch (error) {
-    console.error("❌ Erro ao cadastrar pet:", error);
+    logErro("Erro ao cadastrar pet", error);
     res.status(500).json({ error: "Erro ao cadastrar pet" });
   }
 });
@@ -504,7 +573,7 @@ app.get("/pets/:usuarioId", autenticarToken, async (req, res) => {
     });
     res.json(pets);
   } catch (error) {
-    console.error("❌ Erro ao buscar pets:", error);
+    logErro("Erro ao buscar pets", error);
     res.status(500).json({ error: "Erro ao buscar pets" });
   }
 });
@@ -554,7 +623,7 @@ app.put("/pets/:id", autenticarToken, async (req, res) => {
 
     res.json(petAtualizado);
   } catch (error) {
-    console.error("❌ Erro ao atualizar pet:", error);
+    logErro("Erro ao atualizar pet", error);
     res.status(500).json({ error: "Erro ao atualizar pet" });
   }
 });
@@ -579,7 +648,7 @@ app.delete("/pets/:id", autenticarToken, async (req, res) => {
 
     res.json({ message: "Pet excluído com sucesso." });
   } catch (error) {
-    console.error("❌ Erro ao deletar pet:", error);
+    logErro("Erro ao deletar pet", error);
     res.status(500).json({ error: "Erro ao deletar pet." });
   }
 });
@@ -618,7 +687,7 @@ app.post("/vacinas", autenticarToken, async (req, res) => {
 
     res.json(novaVacina);
   } catch (error) {
-    console.error("❌ Erro ao cadastrar vacina:", error);
+    logErro("Erro ao cadastrar vacina", error);
     res.status(500).json({ error: "Erro ao cadastrar vacina" });
   }
 });
@@ -638,7 +707,7 @@ app.get("/vacinas/:usuarioId", autenticarToken, async (req, res) => {
     });
     res.json(vacinas);
   } catch (error) {
-    console.error("❌ Erro ao buscar vacinas:", error);
+    logErro("Erro ao buscar vacinas", error);
     res.status(500).json({ error: "Erro ao buscar vacinas" });
   }
 });
@@ -673,7 +742,7 @@ app.put("/vacinas/:id", autenticarToken, async (req, res) => {
 
     res.json(vacinaAtualizada);
   } catch (error) {
-    console.error("❌ Erro ao atualizar vacina:", error);
+    logErro("Erro ao atualizar vacina", error);
     res.status(500).json({ error: "Erro ao atualizar vacina" });
   }
 });
@@ -697,7 +766,7 @@ app.delete("/vacinas/:id", autenticarToken, async (req, res) => {
     await prisma.vacina.delete({ where: { id: Number(req.params.id) } });
     res.json({ message: "Vacina excluída com sucesso." });
   } catch (error) {
-    console.error("❌ Erro ao deletar vacina:", error);
+    logErro("Erro ao deletar vacina", error);
     res.status(500).json({ error: "Erro ao deletar vacina." });
   }
 });
