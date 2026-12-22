@@ -36,20 +36,22 @@ Tutores de animais domésticos — especificamente **cães e gatos** — que bus
 
 ---
 
-### RF 02 — Autenticação e Encerramento de Sessão
-- **Descrição:** Permitir que usuários cadastrados acessem o sistema mediante e-mail e senha com emissão de token JWT, bem como encerrem a sessão ativa com segurança.
+### RF 02 — Autenticação, Renovação e Encerramento de Sessão
+- **Descrição:** Permitir que usuários cadastrados acessem o sistema mediante e-mail e senha com emissão de par de tokens JWT (`access_token` de curta duração e `refresh_token`), mantendo a sessão ativa com renovação automática e encerramento seguro.
 - **Ator:** Usuário (Tutor).
 - **Pré-condições:** Usuário previamente cadastrado (RF 01).
-- **Pós-condições:** Sessão autenticada via JWT armazenada localmente e acesso liberado às rotas privadas, ou encerrada com redirecionamento à tela de login.
+- **Pós-condições:** Sessão autenticada via cookies `HttpOnly` (Web) ou cofre criptografado `expo-secure-store` (Mobile), com acesso liberado às rotas privadas, ou encerrada com limpeza dos tokens e redirecionamento à tela de login.
 - **Dados de Entrada:** E-mail e senha.
 - **Fluxo Principal:**
   1. O usuário informa e-mail e senha na tela de login.
-  2. A API valida as credenciais, gera um token JWT e retorna os dados do perfil.
-  3. O `AuthContext` armazena a sessão e injeta o cabeçalho `Authorization: Bearer <token>` nas requisições autenticadas (`authFetch`).
-  4. Ao acionar **"Sair"** no rodapé do menu lateral, o token e os dados locais são removidos.
+  2. A API valida as credenciais, gera um `access_token` (validade de **15 minutos**) e um `refresh_token` (validade de **7 dias**), enviando-os via cookies `HttpOnly` na resposta (Web) e no corpo JSON (Mobile).
+  3. O `AuthContext` realiza requisições autenticadas via `authFetch`: na **Web**, envia `credentials: "include"` para que o navegador inclua os cookies automaticamente; no **Mobile**, lê o token do `expo-secure-store` (`src/utils/tokenStorage.ts`) e injeta o cabeçalho `Authorization: Bearer <access_token>`.
+  4. Caso o `access_token` expire durante o uso (**HTTP 401**), o cliente aciona automaticamente `POST /refresh`, renova os tokens e repete a requisição original sem interromper o usuário (evitando chamadas simultâneas duplicadas).
+  5. Ao acionar **"Sair"** no rodapé do menu lateral, o cliente chama `POST /logout` para limpar os cookies no servidor e remove os dados locais da sessão (incluindo os tokens no `expo-secure-store` no Mobile).
 - **Fluxos Alternativos:**
-  - **FA01 — Credenciais inválidas:** o sistema exibe mensagem de erro de autenticação.
-  - **FA02 — Token expirado ou inválido (HTTP 401/403):** o cliente encerra a sessão e redireciona automaticamente para o login.
+  - **FA01 — Credenciais inválidas:** o sistema exibe mensagem de erro de autenticação (`HTTP 401`).
+  - **FA02 — Refresh token inválido ou expirado:** se `POST /refresh` falhar (`HTTP 401`/`403`), o servidor limpa os cookies e o cliente encerra a sessão, redirecionando automaticamente para o login.
+  - **FA03 — Acesso negado a recurso de terceiros (`HTTP 403`):** a API bloqueia a operação via proteção anti-IDOR sem encerrar a sessão ativa do usuário.
 
 ---
 
@@ -146,3 +148,5 @@ Tutores de animais domésticos — especificamente **cães e gatos** — que bus
 - **RNF 04 — Manutenibilidade e Componentização:** O código-fonte deve ser escrito em TypeScript, isolando componentes reutilizáveis (`LayoutPrincipal`, `MenuLateral`, `SeletorData`, `ModalFeedback`) para evitar duplicação de estrutura entre telas.
 - **RNF 05 — Segurança de Autenticação, Senhas e API:** Todas as rotas privadas da API devem exigir autenticação via JSON Web Token (JWT), e as senhas dos usuários devem ser armazenadas exclusivamente como hashes `bcrypt` após aprovação em política de senha forte (mínimo de 12 caracteres, maiúscula, minúscula, número e caractere especial). Endpoints sensíveis (como cadastro) contam com proteção contra abuso via *rate limiting* (`express-rate-limit`), retornando HTTP `429` quando o limite é excedido.
 - **RNF 06 — Testabilidade e Qualidade (E2E):** Os fluxos críticos da interface web são validados por testes automatizados ponta a ponta (E2E) com **Playwright** (TypeScript), localizados em `tests/` (ex.: `tests/cadastro.spec.ts`) e configurados via `playwright.config.ts`.
+
+- **RNF 05 — Segurança de Autenticação, Senhas e API:** Todas as rotas privadas da API devem exigir autenticação via JSON Web Token (JWT), utilizando `access_token` de curta duração (**15 minutos**) e `refresh_token` (**7 dias**) assinados com segredos distintos (`JWT_SECRET` e `JWT_REFRESH_SECRET`, mínimo de 32 caracteres em produção). É proibido armazenar tokens JWT em `localStorage` ou `AsyncStorage`: na **Web**, os tokens trafegam exclusivamente em cookies `HttpOnly` com `SameSite=Lax` (e `Secure` em produção, exigindo CORS com `credentials: true`); no **Mobile (Android/iOS)**, são persistidos no cofre criptografado do sistema via `expo-secure-store`. O middleware de autenticação retorna `HTTP 401` para token ausente ou expirado e `HTTP 403` apenas para violações de autorização (anti-IDOR). As senhas são armazenadas exclusivamente como hashes `bcrypt` após aprovação em política de senha forte (mínimo de 12 caracteres, maiúscula, minúscula, número e caractere especial). Endpoints sensíveis (cadastro, login, renovação de sessão e upload) contam com proteção contra abuso via *rate limiting* (`express-rate-limit`), retornando `HTTP 429` quando o limite é excedido.
