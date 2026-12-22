@@ -4,7 +4,8 @@ export const swaggerDocument = {
   info: {
     title: "API SauPet",
     version: "1.0.0",
-    description: "Documentação interativa da API REST do sistema SauPet para gerenciamento de tutores, pets e vacinas.",
+    description:
+      "Documentação interativa da API REST do sistema SauPet para gerenciamento de tutores, pets e vacinas.\n\n**Autenticação em rotas privadas:** aceita tanto o cookie HttpOnly `access_token` (definido automaticamente na Web via `POST /login` e `POST /refresh`) quanto o header `Authorization: Bearer <accessToken>` (usado no mobile e testes no Swagger UI).",
   },
   servers: [
     {
@@ -18,13 +19,20 @@ export const swaggerDocument = {
         type: "http",
         scheme: "bearer",
         bearerFormat: "JWT",
-        description: "Informe o token JWT retornado em POST /login",
+        description:
+          "Informe o accessToken JWT retornado em POST /login ou POST /refresh. Em navegadores Web, o cookie HttpOnly `access_token` também autentica automaticamente.",
+      },
+      cookieAuth: {
+        type: "apiKey",
+        in: "cookie",
+        name: "access_token",
+        description: "Cookie HttpOnly de acesso (expiração de 15 minutos).",
       },
     },
   },
-  security: [{ bearerAuth: [] }],
+  security: [{ bearerAuth: [] }, { cookieAuth: [] }],
   tags: [
-    { name: "Autenticação", description: "Login de usuários" },
+    { name: "Autenticação", description: "Login, renovação de sessão e logout" },
     { name: "Usuários", description: "Gerenciamento de tutores" },
     { name: "Pets", description: "Gerenciamento de cães e gatos" },
     { name: "Vacinas", description: "Controle de doses e reforços" },
@@ -34,6 +42,8 @@ export const swaggerDocument = {
       post: {
         tags: ["Autenticação"],
         summary: "Autenticar usuário",
+        description:
+          "Autentica o usuário, define os cookies HttpOnly `access_token` (15m) e `refresh_token` (7d) e retorna os dados do tutor junto com `accessToken` e `refreshToken` no JSON.",
         security: [],
         requestBody: {
           required: true,
@@ -51,8 +61,86 @@ export const swaggerDocument = {
           },
         },
         responses: {
-          200: { description: "Login realizado com sucesso" },
+          200: {
+            description:
+              "Login realizado com sucesso. Define cookies HttpOnly (`access_token` 15m e `refresh_token` 7d) e retorna JSON com `accessToken` e `refreshToken`.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    id: { type: "integer", example: 1 },
+                    nome: { type: "string", example: "Breno Fernando" },
+                    email: { type: "string", example: "tutor@saupet.com" },
+                    telefone: { type: "string", example: "45999999999" },
+                    cpf: { type: "string", example: "***.456.789-**" },
+                    foto_url: { type: "string", nullable: true },
+                    token: { type: "string", description: "Alias legado de accessToken" },
+                    accessToken: { type: "string" },
+                    refreshToken: { type: "string" },
+                  },
+                },
+              },
+            },
+          },
           401: { description: "Email ou senha incorretos" },
+          429: { description: "Muitas tentativas de login (rate limit)" },
+        },
+      },
+    },
+    "/refresh": {
+      post: {
+        tags: ["Autenticação"],
+        summary: "Renovar sessão (Access e Refresh Token)",
+        description:
+          "Lê o `refresh_token` do cookie HttpOnly (Web) ou `refreshToken` do body JSON (Mobile), valida e rotaciona os tokens, redefinindo os cookies HttpOnly (`access_token` 15m e `refresh_token` 7d).",
+        security: [],
+        requestBody: {
+          required: false,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  refreshToken: {
+                    type: "string",
+                    description: "Obrigatório apenas quando não enviado via cookie HttpOnly `refresh_token`.",
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: "Tokens renovados com sucesso",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    token: { type: "string" },
+                    accessToken: { type: "string" },
+                    refreshToken: { type: "string" },
+                  },
+                },
+              },
+            },
+          },
+          401: { description: "Refresh token não fornecido" },
+          403: { description: "Refresh token inválido ou expirado (limpa cookies)" },
+          429: { description: "Limite de renovações de sessão excedido (rate limit)" },
+        },
+      },
+    },
+    "/logout": {
+      post: {
+        tags: ["Autenticação"],
+        summary: "Encerrar sessão",
+        description: "Limpa os cookies HttpOnly `access_token` e `refresh_token` no navegador.",
+        security: [],
+        responses: {
+          200: { description: "Logout realizado com sucesso" },
         },
       },
     },
