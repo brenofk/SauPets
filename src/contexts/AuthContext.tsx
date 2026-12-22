@@ -3,11 +3,22 @@ import React, {
   useState,
   useEffect,
   useCallback,
+  useRef,
   ReactNode,
   useContext,
 } from "react";
+import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { API_URL } from "../config/config";
+import {
+  salvarTokens,
+  obterAccessToken,
+  obterRefreshToken,
+  limparTokens,
+} from "../utils/tokenStorage";
+
+const USER_KEY = "@MyApp:user";
+const LEGACY_TOKEN_KEY = "@MyApp:token";
 
 type User = {
   id: string;
@@ -47,11 +58,28 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // Evita disparar várias chamadas de /refresh ao mesmo tempo
+  const refreshPromiseRef = useRef<Promise<string | null | boolean> | null>(
+    null
+  );
+
+  const isWeb = Platform.OS === "web";
+
   const signOut = useCallback(async () => {
+    try {
+      await fetch(`${API_URL}/logout`, {
+        method: "POST",
+        credentials: "include",
+      });
+    } catch {
+      // Mesmo se o servidor estiver offline, limpa a sessão local
+    }
+
     setUser(null);
     setToken(null);
-    await AsyncStorage.removeItem("@MyApp:user");
-    await AsyncStorage.removeItem("@MyApp:token");
+    await AsyncStorage.removeItem(USER_KEY);
+    await AsyncStorage.removeItem(LEGACY_TOKEN_KEY);
+    await limparTokens();
   }, []);
 
   const signIn = async (email: string, password: string) => {
@@ -59,6 +87,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       const response = await fetch(`${API_URL}/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include", // Recebe e grava os cookies HttpOnly na Web
         body: JSON.stringify({ email, senha: password }),
       });
 
@@ -68,8 +97,11 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         throw new Error(data.error || "Falha no login");
       }
 
-      if (!data.token) {
-        throw new Error("Token de autenticação não retornado pelo servidor.");
+      const accessToken: string | undefined = data.accessToken || data.token;
+      const refreshToken: string | undefined = data.refreshToken;
+
+      if (!isWeb && (!accessToken || !refreshToken)) {
+        throw new Error("Tokens de autenticação não retornados pelo servidor.");
       }
 
       const userData: User = {
@@ -81,13 +113,16 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         foto_url: data.foto_url || null,
       };
 
-      const userToken: string = data.token;
-
       setUser(userData);
-      setToken(userToken);
+      await AsyncStorage.setItem(USER_KEY, JSON.stringify(userData));
+      await AsyncStorage.removeItem(LEGACY_TOKEN_KEY);
 
-      await AsyncStorage.setItem("@MyApp:user", JSON.stringify(userData));
-      await AsyncStorage.setItem("@MyApp:token", userToken);
+      if (!isWeb && accessToken && refreshToken) {
+        setToken(accessToken);
+        await salvarTokens(accessToken, refreshToken);
+      } else {
+        setToken(null);
+      }
     } catch (error) {
       console.error("Erro ao fazer login:", error);
       throw error;
@@ -98,45 +133,119 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     if (!user) return;
     const updatedUser = { ...user, ...updatedFields };
     setUser(updatedUser);
-    await AsyncStorage.setItem("@MyApp:user", JSON.stringify(updatedUser));
+    await AsyncStorage.setItem(USER_KEY, JSON.stringify(updatedUser));
   };
+
+  const renovarSessao = useCallback(async (): Promise<string | boolean> => {
+    if (refreshPromiseRef.current) {
+      const result = await refreshPromiseRef.current;
+      return result ?? false;
+    }
+
+    const promise = (async (): Promise<string | boolean> => {
+      try {
+        const storedRefresh = isWeb ? null : await obterRefreshToken();
+        if (!isWeb && !storedRefresh) return false;
+
+        const refreshRes = await fetch(`${API_URL}/refresh`, {
+          method: "POST",
+          headers: isWeb ? undefined : { "Content-Type": "application/json" },
+          credentials: "include",
+          body: isWeb
+            ? undefined
+            : JSON.stringify({ refreshToken: storedRefresh }),
+        });
+
+        if (!refreshRes.ok) return false;
+
+        if (!isWeb) {
+          const data = await refreshRes.json();
+          const newAccess: string | undefined = data.accessToken || data.token;
+          const newRefresh: string | undefined = data.refreshToken;
+          if (!newAccess || !newRefresh) return false;
+
+          await salvarTokens(newAccess, newRefresh);
+          setToken(newAccess);
+          return newAccess;
+        }
+
+        return true;
+      } catch {
+        return false;
+      } finally {
+        refreshPromiseRef.current = null;
+      }
+    })();
+
+    refreshPromiseRef.current = promise;
+    return promise;
+  }, [isWeb]);
 
   const authFetch = useCallback(
     async (
       input: RequestInfo | URL,
       init: RequestInit = {}
     ): Promise<Response> => {
-      const currentToken =
-        token ?? (await AsyncStorage.getItem("@MyApp:token"));
       const headers = new Headers(init.headers);
 
-      if (currentToken && !headers.has("Authorization")) {
-        headers.set("Authorization", `Bearer ${currentToken}`);
+      if (!isWeb) {
+        const currentToken = token ?? (await obterAccessToken());
+        if (currentToken && !headers.has("Authorization")) {
+          headers.set("Authorization", `Bearer ${currentToken}`);
+        }
       }
 
-      const response = await fetch(input, { ...init, headers });
+      let response = await fetch(input, {
+        ...init,
+        headers,
+        credentials: "include",
+      });
 
-      if (response.status === 401 || response.status === 403) {
-        await signOut();
+      if (response.status === 401) {
+        const renovacao = await renovarSessao();
+
+        if (renovacao) {
+          if (!isWeb && typeof renovacao === "string") {
+            headers.set("Authorization", `Bearer ${renovacao}`);
+          }
+          response = await fetch(input, {
+            ...init,
+            headers,
+            credentials: "include",
+          });
+        } else {
+          await signOut();
+        }
       }
 
       return response;
     },
-    [token, signOut]
+    [isWeb, token, renovarSessao, signOut]
   );
 
   useEffect(() => {
     const loadStorageData = async () => {
       try {
-        const storedUser = await AsyncStorage.getItem("@MyApp:user");
-        const storedToken = await AsyncStorage.getItem("@MyApp:token");
+        // Remove chave antiga caso ainda exista no dispositivo/navegador
+        await AsyncStorage.removeItem(LEGACY_TOKEN_KEY);
 
-        if (storedUser && storedToken) {
-          setUser(JSON.parse(storedUser));
-          setToken(storedToken);
-        } else if (storedUser || storedToken) {
-          await AsyncStorage.removeItem("@MyApp:user");
-          await AsyncStorage.removeItem("@MyApp:token");
+        const storedUser = await AsyncStorage.getItem(USER_KEY);
+
+        if (isWeb) {
+          if (storedUser) {
+            setUser(JSON.parse(storedUser));
+          }
+        } else {
+          const storedAccess = await obterAccessToken();
+          const storedRefresh = await obterRefreshToken();
+
+          if (storedUser && (storedAccess || storedRefresh)) {
+            setUser(JSON.parse(storedUser));
+            setToken(storedAccess);
+          } else {
+            await AsyncStorage.removeItem(USER_KEY);
+            await limparTokens();
+          }
         }
       } catch (error) {
         console.error("Erro ao carregar dados do armazenamento:", error);
@@ -146,7 +255,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     };
 
     loadStorageData();
-  }, []);
+  }, [isWeb]);
 
   return (
     <AuthContext.Provider

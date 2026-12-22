@@ -5,6 +5,7 @@ import cors from "cors";
 import helmet from "helmet";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
+import cookieParser from "cookie-parser";
 import { rateLimit, ipKeyGenerator } from "express-rate-limit";
 import multer from "multer";
 import { createClient } from "@supabase/supabase-js";
@@ -65,6 +66,25 @@ if (IS_PRODUCTION && (!envJwtSecret || envJwtSecret.length < 32)) {
 const JWT_SECRET =
   envJwtSecret || "saupet_dev_secret_key_change_in_production";
 
+const envJwtRefreshSecret = process.env.JWT_REFRESH_SECRET?.trim();
+if (
+  IS_PRODUCTION &&
+  (!envJwtRefreshSecret || envJwtRefreshSecret.length < 32)
+) {
+  console.error(
+    "❌ Erro fatal: defina JWT_REFRESH_SECRET com pelo menos 32 caracteres em produção."
+  );
+  process.exit(1);
+}
+
+const JWT_REFRESH_SECRET =
+  envJwtRefreshSecret || `${JWT_SECRET}_refresh_dev`;
+
+const ACCESS_TOKEN_EXPIRES_IN = "15m";
+const REFRESH_TOKEN_EXPIRES_IN = "7d";
+const ACCESS_TOKEN_MAX_AGE_MS = 15 * 60 * 1000; // 15 minutos
+const REFRESH_TOKEN_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 dias
+
 // Headers HTTP de segurança aplicados antes das rotas
 app.use(helmet());
 
@@ -84,8 +104,10 @@ app.use(
       }
       return callback(new Error("Origem não permitida pelo CORS."));
     },
+    credentials: true, // Necessário para envio/recebimento de cookies HttpOnly na Web
   })
 );
+app.use(cookieParser());
 app.use(express.json());
 
 if (!IS_PRODUCTION) {
@@ -130,18 +152,72 @@ const uploadLimiter = rateLimit({
   },
 });
 
+// Limita renovações de sessão para mitigar abuso no /refresh
+const refreshLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutos
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: "Muitas requisições de renovação de sessão. Tente novamente em breve.",
+  },
+});
+
 // =======================
-// Middleware JWT
+// Helpers de Autenticação (JWT + Cookies HttpOnly)
+// =======================
+function gerarTokens(usuario) {
+  const payload = { id: usuario.id, email: usuario.email };
+  const accessToken = jwt.sign(payload, JWT_SECRET, {
+    expiresIn: ACCESS_TOKEN_EXPIRES_IN,
+  });
+  const refreshToken = jwt.sign(payload, JWT_REFRESH_SECRET, {
+    expiresIn: REFRESH_TOKEN_EXPIRES_IN,
+  });
+  return { accessToken, refreshToken };
+}
+
+function definirCookiesAuth(res, accessToken, refreshToken) {
+  const opcoesBase = {
+    httpOnly: true, // Impede leitura via JavaScript (mitiga XSS)
+    secure: IS_PRODUCTION, // true em HTTPS (produção); false em localhost HTTP
+    sameSite: "lax",
+  };
+
+  res.cookie("access_token", accessToken, {
+    ...opcoesBase,
+    maxAge: ACCESS_TOKEN_MAX_AGE_MS,
+  });
+
+  res.cookie("refresh_token", refreshToken, {
+    ...opcoesBase,
+    maxAge: REFRESH_TOKEN_MAX_AGE_MS,
+    path: "/refresh", // Enviado apenas para a rota de renovação
+  });
+}
+
+function limparCookiesAuth(res) {
+  const opcoesBase = {
+    httpOnly: true,
+    secure: IS_PRODUCTION,
+    sameSite: "lax",
+  };
+
+  res.clearCookie("access_token", opcoesBase);
+  res.clearCookie("refresh_token", { ...opcoesBase, path: "/refresh" });
+}
+
+// =======================
+// Middleware JWT (Cookie HttpOnly ou Authorization Bearer)
 // =======================
 function autenticarToken(req, res, next) {
   const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    return res
-      .status(401)
-      .json({ error: "Token de autenticação não fornecido." });
-  }
+  const bearerToken =
+    authHeader && authHeader.startsWith("Bearer ")
+      ? authHeader.split(" ")[1]
+      : null;
 
-  const token = authHeader.split(" ")[1];
+  const token = req.cookies?.access_token || bearerToken;
   if (!token) {
     return res
       .status(401)
@@ -150,7 +226,7 @@ function autenticarToken(req, res, next) {
 
   jwt.verify(token, JWT_SECRET, (err, decoded) => {
     if (err) {
-      return res.status(403).json({ error: "Token inválido ou expirado." });
+      return res.status(401).json({ error: "Token inválido ou expirado." });
     }
     req.user = decoded;
     next();
@@ -425,7 +501,7 @@ async function limparPastaDoUsuario(usuarioId) {
 }
 
 // =======================
-// Usuários
+// Usuários & Autenticação
 // =======================
 
 // Criar novo usuário (público + rate limit)
@@ -498,7 +574,7 @@ app.post("/usuarios", cadastroLimiter, async (req, res) => {
   }
 });
 
-// Login (público + rate limit + JWT)
+// Login (público + rate limit + JWT curto + Refresh Token + Cookies HttpOnly)
 app.post("/login", loginLimiter, async (req, res) => {
   try {
     const { email, senha } = req.body;
@@ -524,11 +600,8 @@ app.post("/login", loginLimiter, async (req, res) => {
       return res.status(401).json({ error: "Email ou senha incorretos." });
     }
 
-    const token = jwt.sign(
-      { id: usuario.id, email: usuario.email },
-      JWT_SECRET,
-      { expiresIn: "7d" }
-    );
+    const { accessToken, refreshToken } = gerarTokens(usuario);
+    definirCookiesAuth(res, accessToken, refreshToken);
 
     res.json({
       id: usuario.id,
@@ -537,12 +610,48 @@ app.post("/login", loginLimiter, async (req, res) => {
       telefone: usuario.telefone,
       cpf: mascararCpf(usuario.cpf),
       foto_url: usuario.foto_url || null,
-      token,
+      token: accessToken, // compatibilidade com clientes antigos
+      accessToken,
+      refreshToken,
     });
   } catch (error) {
     logErro("Erro ao fazer login", error);
     res.status(500).json({ error: "Erro ao fazer login" });
   }
+});
+
+// Renovação de sessão (via cookie HttpOnly na Web ou body no Mobile)
+app.post("/refresh", refreshLimiter, (req, res) => {
+  const refreshToken =
+    req.cookies?.refresh_token || req.body?.refreshToken || null;
+
+  if (!refreshToken) {
+    return res.status(401).json({ error: "Refresh token não fornecido." });
+  }
+
+  jwt.verify(refreshToken, JWT_REFRESH_SECRET, (err, decoded) => {
+    if (err) {
+      limparCookiesAuth(res);
+      return res
+        .status(403)
+        .json({ error: "Refresh token inválido ou expirado." });
+    }
+
+    const novos = gerarTokens({ id: decoded.id, email: decoded.email });
+    definirCookiesAuth(res, novos.accessToken, novos.refreshToken);
+
+    return res.json({
+      token: novos.accessToken,
+      accessToken: novos.accessToken,
+      refreshToken: novos.refreshToken,
+    });
+  });
+});
+
+// Logout (limpa os cookies HttpOnly no navegador)
+app.post("/logout", (_req, res) => {
+  limparCookiesAuth(res);
+  res.json({ message: "Logout realizado com sucesso." });
 });
 
 // Buscar usuário por ID (protegido + anti-IDOR)
@@ -731,6 +840,7 @@ app.delete("/usuarios/:id", autenticarToken, async (req, res) => {
 
     await prisma.usuario.delete({ where: { id: Number(req.user.id) } });
     await limparPastaDoUsuario(req.user.id);
+    limparCookiesAuth(res);
 
     res.json({ message: "Usuário deletado com sucesso" });
   } catch (error) {

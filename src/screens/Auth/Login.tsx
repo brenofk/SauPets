@@ -15,7 +15,6 @@ import { useFonts } from "expo-font";
 import { AuthContext } from "../../contexts/AuthContext";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../../routes/AppRoutes";
-import { API_URL } from '../../config/config';
 import { COLORS } from '../../estilos/cores';
 
 type LoginScreenNavigationProp = NativeStackNavigationProp<
@@ -67,7 +66,7 @@ export default function Login() {
 
     try {
       setLoading(true);
-      await signIn(email, senha);
+      await signIn(email.trim(), senha);
     } catch (error: any) {
       console.error("Erro ao fazer login:", error);
       setLoginError(error.message || "Falha de conexão com o servidor.");
