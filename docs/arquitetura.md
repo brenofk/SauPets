@@ -12,13 +12,13 @@ O **SauPet** adota uma arquitetura cliente-servidor desacoplada, onde um único 
 flowchart LR
     subgraph Client ["Frontend Multiplataforma (Expo / React Native)"]
         UI["Telas & LayoutPrincipal"]
-        CTX["AuthContext (JWT + AsyncStorage)"]
+        CTX["AuthContext (Cookies HttpOnly na Web / SecureStore no Mobile)"]
         UI --> CTX
     end
 
     subgraph Server ["Backend API (Node.js + Express)"]
-        AUTH["Middleware JWT & Rate Limit"]
-        ROUTES["Rotas REST (/usuarios, /pets, /vacinas)"]
+        AUTH["Middleware JWT (Cookie/Bearer), CORS Credentials & Rate Limit"]
+        ROUTES["Rotas REST (/login, /refresh, /logout, /usuarios, /pets, /vacinas)"]
         SWAGGER["Swagger UI (/api-docs)"]
         AUTH --> ROUTES
     end
@@ -29,7 +29,7 @@ flowchart LR
         PRISMA --> DB
     end
 
-    CTX -- "HTTPS / JSON (Bearer Token)" --> AUTH
+    CTX -- "HTTPS / JSON (Cookie HttpOnly ou Bearer Token)" --> AUTH
     ROUTES --> PRISMA
 ```
 
@@ -40,10 +40,11 @@ flowchart LR
 | Camada | Tecnologia / Ferramenta |
 | :--- | :--- |
 | **Frontend Multiplataforma** | React Native com Expo (Android, iOS e React Native Web) |
+| **Armazenamento Seguro (Mobile)** | `expo-secure-store` (cofre criptografado nativo para tokens JWT) |
 | **Linguagem** | TypeScript / JavaScript (ES6+) |
 | **Navegação** | React Navigation (`@react-navigation/native-stack`) |
 | **Ícones e Gráficos Vetoriais** | `@expo/vector-icons` (`Ionicons` / `Feather`) e `react-native-svg` |
-| **Backend e API REST** | Node.js, Express, JWT (`jsonwebtoken`), `bcrypt`, `express-rate-limit` |
+| **Backend e API REST** | Node.js, Express, JWT (`jsonwebtoken`), `cookie-parser`, `bcrypt`, `express-rate-limit` |
 | **Banco de Dados e ORM** | Prisma ORM (`@prisma/client`) com banco relacional (MySQL / SQLite) |
 | **Testes Automatizados (E2E)** | Playwright (`@playwright/test`) com TypeScript para fluxos Web |
 | **Documentação** | Markdown (`docs/`), LaTeX e Swagger UI (`/api-docs`) |
@@ -55,7 +56,7 @@ flowchart LR
 ```text
 SauPets/
 ├─ App.tsx
-├─ server.js               # Servidor Express, middlewares JWT, rate limit e rotas REST
+├─ server.js               # Servidor Express, cookies HttpOnly, JWT, rate limit e rotas REST
 ├─ swagger.js              # Especificação OpenAPI 3.0 para o Swagger UI
 ├─ playwright.config.ts    # Configuração dos testes E2E (Playwright)
 ├─ prisma/
@@ -71,7 +72,9 @@ SauPets/
 │  │  ├─ Auth/             # Login e Cadastro
 │  │  ├─ Main/             # Dashboard, TelaConfiguracao e TelaAlterarInfoUser
 │  │  └─ Pets/             # TelaCadastroPet e TelaCadastroVacinas
-│  ├─ contexts/            # AuthContext (sessão global, JWT e wrapper authFetch)
+│  ├─ contexts/            # AuthContext (sessão global, refresh automático e wrapper authFetch)
+│  ├─ utils/
+│  │  └─ tokenStorage.ts   # Persistência criptografada de tokens no Mobile (expo-secure-store)
 │  ├─ routes/              # AppRoutes.tsx (pilhas pública e privada)
 │  ├─ estilos/             # Paleta de cores centralizada (cores.ts)
 │  └─ config/              # Configurações de ambiente e API_URL (config.ts)
@@ -113,11 +116,16 @@ SauPets/
 - **Decisão:** Adotar o **Playwright** (`@playwright/test` em TypeScript) com testes organizados em `tests/` (iniciando por `tests/cadastro.spec.ts`), gerando dinamicamente CPF válido e e-mail único a cada execução. Relatórios, vídeos e caches (`test-results/`, `playwright-report/`) ficam excluídos do Git via `.gitignore`.
 - **Consequência:** Verificação automatizada e repetível dos fluxos Web em múltiplos navegadores, sem impactar o ambiente de produção (dependência de desenvolvimento).
 
+### ADR 07 — Autenticação Híbrida com Cookies `HttpOnly` (Web), `expo-secure-store` (Mobile) e Refresh Token
+- **Contexto:** Armazenar um único JWT de longa duração (7 dias) em `localStorage` (Web) ou `AsyncStorage` (Mobile) expunha a sessão a ataques XSS na Web e ao armazenamento em texto simples em dispositivos móveis.
+- **Decisão:** Migrar para um par de tokens JWT *stateless* com segredos distintos (`JWT_SECRET` e `JWT_REFRESH_SECRET`): `access_token` curto (**15 minutos**) e `refresh_token` (**7 dias**). Na **Web**, os tokens trafegam exclusivamente via cookies `HttpOnly` (`SameSite=Lax`, `Secure` em produção, cookie de refresh restrito a `path: "/refresh"`). No **Mobile**, os tokens são persistidos no cofre criptografado via `expo-secure-store` (`src/utils/tokenStorage.ts`) e enviados via header `Authorization: Bearer`. O `authFetch` realiza renovação automática transparente em respostas `HTTP 401` (mantendo a sessão ativa em `HTTP 403` anti-IDOR).
+- **Consequência:** Eliminação do armazenamento de JWT em `localStorage`/`AsyncStorage`, mitigação de XSS e redução da janela de exposição de tokens comprometidos. No backend, exige `cookie-parser`, CORS com `credentials: true` e a variável de ambiente `JWT_REFRESH_SECRET` (mínimo de 32 caracteres em produção). Não há alteração no schema do banco de dados.
+
 ---
 
 ## 5. Modelagem de Dados e Segurança
 
-O backend utiliza **Prisma ORM** com banco relacional. As senhas dos usuários são criptografadas com **bcrypt** (10 *salt rounds*) após validação de força mínima (12 caracteres, maiúscula, minúscula, número e símbolo). O sistema também valida os dígitos verificadores do CPF, protege endpoints sensíveis contra abuso com `express-rate-limit` (retornando HTTP `429` ao exceder o limite) e exige token **JWT** válido em todas as rotas privadas.
+O backend utiliza **Prisma ORM** com banco relacional. As senhas dos usuários são criptografadas com **bcrypt** (10 *salt rounds*) após validação de força mínima (12 caracteres, maiúscula, minúscula, número e símbolo). O sistema também valida os dígitos verificadores do CPF, protege endpoints sensíveis contra abuso com `express-rate-limit` (retornando HTTP `429` ao exceder o limite) e exige autenticação via **JWT** (`access_token` de 15m e `refresh_token` de 7d, assinados com `JWT_SECRET` e `JWT_REFRESH_SECRET`) em todas as rotas privadas, retornando `401` para token ausente/expirado e `403` para violações de autorização (anti-IDOR).
 
 ### Diagrama Entidade-Relacionamento (DER)
 
@@ -193,15 +201,17 @@ erDiagram
 ## 6. Contratos da API REST e Navegação
 
 ### 6.1 Endpoints do Servidor (`server.js`)
-Exceto pelas rotas públicas de cadastro e login, todos os endpoints exigem o cabeçalho `Authorization: Bearer <token>` e estão documentados interativamente em `http://localhost:3000/api-docs`:
+Exceto pelas rotas públicas de cadastro, login, renovação de sessão e logout, todos os endpoints exigem autenticação via **cookie `HttpOnly` (`access_token`)** na Web ou cabeçalho **`Authorization: Bearer <accessToken>`** no Mobile, e estão documentados interativamente em `http://localhost:3000/api-docs`:
 
 | Método | Endpoint | Finalidade e Payload Principal |
 | :--- | :--- | :--- |
 | `POST` | `/usuarios` | Cadastra novo tutor (`nome, cpf, email, telefone, senha`). Valida CPF e aplica *rate limit* (`429`). Retorna `201 Created`. |
-| `POST` | `/login` | Autentica o tutor via `email` e `senha`. Retorna perfil e `token` JWT (`200 OK`) ou `401`. |
-| `GET` | `/usuarios/:id` | Consulta os dados cadastrais de um tutor específico (protegida por JWT). |
+| `POST` | `/login` | Autentica o tutor via `email` e `senha` com *rate limit*. Define cookies `HttpOnly` (`access_token` 15m e `refresh_token` 7d) e retorna perfil + tokens no JSON (`200 OK`) ou `401`. |
+| `POST` | `/refresh` | Renova o par de tokens usando o cookie `refresh_token` (Web) ou `refreshToken` no body (Mobile), com *rate limit* (`429`). Limpa os cookies em caso de token inválido/expirado (`403`). |
+| `POST` | `/logout` | Encerra a sessão no navegador limpando os cookies `access_token` e `refresh_token`. |
+| `GET` | `/usuarios/:id` | Consulta os dados cadastrais de um tutor específico (protegida por JWT + anti-IDOR). |
 | `PUT` | `/usuarios/:id` | Atualiza perfil ou senha do tutor (reaplicando hash `bcrypt` se alterada). |
-| `DELETE` | `/usuarios/:id` | Remove permanentemente a conta do tutor e seus vínculos em cascata. |
+| `DELETE` | `/usuarios/:id` | Remove permanentemente a conta do tutor, seus vínculos em cascata e limpa os cookies de sessão. |
 | `POST` | `/pets` | Cadastra um pet vinculado a `usuarioId` (`nome, tipo, sexo, peso, foto_url`). |
 | `GET` | `/pets/:usuarioId` | Lista todos os pets pertencentes ao tutor autenticado. |
 | `PUT` | `/pets/:id` | Atualiza os dados de um pet existente (exigindo `nome`, `tipo` e `sexo`). |
