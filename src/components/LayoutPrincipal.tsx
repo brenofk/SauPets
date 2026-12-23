@@ -1,5 +1,5 @@
 // src/components/LayoutPrincipal.tsx
-import React, { useState, useContext, useCallback } from "react";
+import React, { useState, useContext, useCallback, useRef } from "react";
 import {
   View,
   Text,
@@ -28,6 +28,7 @@ type LayoutPrincipalProps = {
   totalPetsExterno?: number;
   abrirMenuAoVoltar?: boolean;
   onLimparAbrirMenu?: () => void;
+  desabilitarBuscaPets?: boolean;
   renderHeader?: (helpers: {
     isDesktop: boolean;
     openMenu: () => void;
@@ -40,6 +41,7 @@ export function LayoutPrincipal({
   totalPetsExterno,
   abrirMenuAoVoltar,
   onLimparAbrirMenu,
+  desabilitarBuscaPets = false,
   renderHeader,
 }: LayoutPrincipalProps): React.ReactElement {
   const navigation = useNavigation<NavigationProp>();
@@ -53,6 +55,9 @@ export function LayoutPrincipal({
   const [menuVisible, setMenuVisible] = useState(false);
   const [sobreModalVisible, setSobreModalVisible] = useState(false);
   const slideAnim = useState(new Animated.Value(-300))[0];
+
+  const onLimparAbrirMenuRef = useRef(onLimparAbrirMenu);
+  onLimparAbrirMenuRef.current = onLimparAbrirMenu;
 
   const totalPets = totalPetsExterno ?? totalPetsInterno;
 
@@ -77,7 +82,7 @@ export function LayoutPrincipal({
 
   useFocusEffect(
     useCallback(() => {
-      if (totalPetsExterno === undefined && user?.id) {
+      if (!desabilitarBuscaPets && totalPetsExterno === undefined && user?.id) {
         authFetch(`${API_URL}/pets/${user.id}`)
           .then((res) => (res.ok ? res.json() : []))
           .then((data) =>
@@ -90,16 +95,16 @@ export function LayoutPrincipal({
         if (!isDesktop) {
           openMenu();
         }
-        onLimparAbrirMenu?.();
+        onLimparAbrirMenuRef.current?.();
       }
     }, [
+      desabilitarBuscaPets,
       totalPetsExterno,
       user?.id,
       authFetch,
       abrirMenuAoVoltar,
       isDesktop,
       openMenu,
-      onLimparAbrirMenu,
     ])
   );
 

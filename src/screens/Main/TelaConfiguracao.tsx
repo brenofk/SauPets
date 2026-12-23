@@ -222,6 +222,7 @@ export default function TelaConfiguracao() {
     <>
       <LayoutPrincipal
         telaAtiva="configuracoes"
+        desabilitarBuscaPets={excluindo || Boolean(feedback.sairAoFechar)}
         abrirMenuAoVoltar={route.params?.abrirMenuAoVoltar}
         onLimparAbrirMenu={() =>
           navigation.setParams({ abrirMenuAoVoltar: undefined })
@@ -451,6 +452,7 @@ export default function TelaConfiguracao() {
         tipo={feedback.tipo}
         titulo={feedback.titulo}
         mensagem={feedback.mensagem}
+        autoCloseMs={feedback.sairAoFechar ? 3500 : undefined}
         onFechar={async () => {
           const deveSair = feedback.sairAoFechar;
           setFeedback((prev) => ({ ...prev, visible: false }));
