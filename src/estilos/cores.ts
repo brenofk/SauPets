@@ -19,6 +19,14 @@ export type ThemeColors = typeof COLORS;
 
 export type ColorBlindMode = "none" | "red-green" | "blue-yellow";
 
+export type FontScaleMode = "normal" | "large" | "extra-large";
+
+export const FONT_SCALE_MULTIPLIERS: Record<FontScaleMode, number> = {
+  normal: 1,
+  large: 1.15,
+  "extra-large": 1.3,
+};
+
 export const COLORS_LIGHT: ThemeColors = {
   ...COLORS,
 };

@@ -174,8 +174,8 @@ export function MenuLateral({
 }: MenuLateralProps): React.ReactElement {
   const { width } = useWindowDimensions();
   const isDesktop = permanente ?? width >= 1024;
-  const { colors, isDark, toggleTheme } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, isDark, toggleTheme, fontScale } = useTheme();
+  const styles = useMemo(() => createStyles(colors, fontScale), [colors, fontScale]);
 
   const textoPets =
     totalPets === 1 ? "1 pet cadastrado" : `${totalPets} pets cadastrados`;
@@ -459,7 +459,8 @@ export function MenuLateral({
   );
 }
 
-function createStyles(colors: ThemeColors) {
+function createStyles(colors: ThemeColors, fontScale: number) {
+  const fs = (size: number) => Math.round(size * fontScale);
   return StyleSheet.create({
     overlay: {
       flex: 1,
@@ -513,16 +514,16 @@ function createStyles(colors: ThemeColors) {
       flex: 1,
     },
     brandTitle: {
-      fontSize: 22,
+      fontSize: fs(22),
       fontWeight: "800",
       color: colors.primary,
       letterSpacing: -0.3,
     },
     brandSubtitle: {
-      fontSize: 12,
+      fontSize: fs(12),
       color: colors.textSecondary,
       marginTop: 2,
-      lineHeight: 16,
+      lineHeight: fs(16),
     },
     closeBtn: {
       width: 32,
@@ -560,12 +561,12 @@ function createStyles(colors: ThemeColors) {
       flex: 1,
     },
     tutorName: {
-      fontSize: 14,
+      fontSize: fs(14),
       fontWeight: "700",
       color: colors.textPrimary,
     },
     tutorEmail: {
-      fontSize: 12,
+      fontSize: fs(12),
       color: colors.textSecondary,
       marginTop: 1,
     },
@@ -581,12 +582,12 @@ function createStyles(colors: ThemeColors) {
       marginTop: 10,
     },
     petsBadgeText: {
-      fontSize: 12,
+      fontSize: fs(12),
       fontWeight: "600",
       color: colors.primary,
     },
     sectionTitle: {
-      fontSize: 11,
+      fontSize: fs(11),
       fontWeight: "700",
       color: colors.textSecondary,
       textTransform: "uppercase",
@@ -628,7 +629,7 @@ function createStyles(colors: ThemeColors) {
       flex: 1,
     },
     menuItemText: {
-      fontSize: 14,
+      fontSize: fs(14),
       fontWeight: "600",
       color: colors.textPrimary,
     },
@@ -637,7 +638,7 @@ function createStyles(colors: ThemeColors) {
       fontWeight: "700",
     },
     menuItemSub: {
-      fontSize: 11,
+      fontSize: fs(11),
       color: colors.textSecondary,
       marginTop: 1,
     },

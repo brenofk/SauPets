@@ -40,8 +40,8 @@ export default function ModalFeedback({
   carregando = false,
   autoCloseMs,
 }: ModalFeedbackProps): React.ReactElement {
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, fontScale } = useTheme();
+  const styles = useMemo(() => createStyles(colors, fontScale), [colors, fontScale]);
   const scaleAnim = useRef(new Animated.Value(0.8)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
   const iconScaleAnim = useRef(new Animated.Value(0)).current;
@@ -197,7 +197,8 @@ export default function ModalFeedback({
   );
 }
 
-function createStyles(colors: ThemeColors) {
+function createStyles(colors: ThemeColors, fontScale: number) {
+  const fs = (size: number) => Math.round(size * fontScale);
   return StyleSheet.create({
     overlay: {
       flex: 1,
@@ -247,17 +248,17 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.danger,
     },
     titulo: {
-      fontSize: 20,
+      fontSize: fs(20),
       fontWeight: "700",
       color: colors.textPrimary,
       textAlign: "center",
       marginBottom: 8,
     },
     mensagem: {
-      fontSize: 14,
+      fontSize: fs(14),
       color: colors.textSecondary,
       textAlign: "center",
-      lineHeight: 20,
+      lineHeight: fs(20),
       marginBottom: 22,
     },
     actionsRow: {
@@ -278,7 +279,7 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.border,
     },
     cancelBtnText: {
-      fontSize: 14,
+      fontSize: fs(14),
       fontWeight: "600",
       color: colors.textPrimary,
     },
@@ -296,7 +297,7 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.danger,
     },
     confirmBtnText: {
-      fontSize: 15,
+      fontSize: fs(15),
       fontWeight: "700",
       color: "#FFFFFF",
     },

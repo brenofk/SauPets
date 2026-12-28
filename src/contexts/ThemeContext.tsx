@@ -3,6 +3,8 @@ import { useColorScheme } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   ColorBlindMode,
+  FONT_SCALE_MULTIPLIERS,
+  FontScaleMode,
   ThemeColors,
   getThemeColors,
 } from "../estilos/cores";
@@ -14,16 +16,20 @@ interface ThemeContextData {
   isDark: boolean;
   colorBlindMode: ColorBlindMode;
   highContrast: boolean;
+  fontScaleMode: FontScaleMode;
+  fontScale: number;
   colors: ThemeColors;
   setPreference: (pref: ThemePreference) => void;
   setColorBlindMode: (mode: ColorBlindMode) => void;
   setHighContrast: (enabled: boolean) => void;
+  setFontScaleMode: (mode: FontScaleMode) => void;
   toggleTheme: () => void;
 }
 
 const STORAGE_KEY = "@saupet:theme_preference";
 const COLOR_BLIND_STORAGE_KEY = "@saupet:color_blind_mode";
 const HIGH_CONTRAST_STORAGE_KEY = "@saupet:high_contrast";
+const FONT_SCALE_STORAGE_KEY = "@saupet:font_scale_mode";
 
 const ThemeContext = createContext<ThemeContextData>({} as ThemeContextData);
 
@@ -35,6 +41,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
   const [colorBlindMode, setColorBlindModeState] =
     useState<ColorBlindMode>("none");
   const [highContrast, setHighContrastState] = useState<boolean>(false);
+  const [fontScaleMode, setFontScaleModeState] =
+    useState<FontScaleMode>("normal");
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY).then((saved) => {
@@ -58,6 +66,12 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
         setHighContrastState(saved === "true");
       }
     });
+
+    AsyncStorage.getItem(FONT_SCALE_STORAGE_KEY).then((saved) => {
+      if (saved === "normal" || saved === "large" || saved === "extra-large") {
+        setFontScaleModeState(saved);
+      }
+    });
   }, []);
 
   const setPreference = (pref: ThemePreference) => {
@@ -77,6 +91,11 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
     );
   };
 
+  const setFontScaleMode = (mode: FontScaleMode) => {
+    setFontScaleModeState(mode);
+    AsyncStorage.setItem(FONT_SCALE_STORAGE_KEY, mode).catch(() => {});
+  };
+
   const isDark =
     preference === "dark" ||
     (preference === "system" && systemScheme === "dark");
@@ -86,6 +105,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const colors = getThemeColors(isDark, colorBlindMode, highContrast);
+  const fontScale = FONT_SCALE_MULTIPLIERS[fontScaleMode];
 
   return (
     <ThemeContext.Provider
@@ -94,10 +114,13 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
         isDark,
         colorBlindMode,
         highContrast,
+        fontScaleMode,
+        fontScale,
         colors,
         setPreference,
         setColorBlindMode,
         setHighContrast,
+        setFontScaleMode,
         toggleTheme,
       }}
     >

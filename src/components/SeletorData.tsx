@@ -141,8 +141,8 @@ export function SeletorData({
   temErro = false,
   containerStyle,
 }: SeletorDataProps): React.ReactElement {
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, fontScale } = useTheme();
+  const styles = useMemo(() => createStyles(colors, fontScale), [colors, fontScale]);
   const hoje = useMemo(() => new Date(), []);
   const [modalVisivel, setModalVisivel] = useState(false);
   const [modoSelecao, setModoSelecao] = useState<"dias" | "mesAno">("dias");
@@ -467,7 +467,8 @@ export function SeletorData({
   );
 }
 
-function createStyles(colors: ThemeColors) {
+function createStyles(colors: ThemeColors, fontScale: number) {
+  const fs = (size: number) => Math.round(size * fontScale);
   return StyleSheet.create({
     wrapper: {
       width: "100%",
@@ -489,7 +490,7 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.dangerLight,
     },
     texto: {
-      fontSize: 15,
+      fontSize: fs(15),
       color: colors.textPrimary,
     },
     placeholder: {
@@ -542,7 +543,7 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.primaryLight,
     },
     headerTitle: {
-      fontSize: 16,
+      fontSize: fs(16),
       fontWeight: "700",
       color: colors.textPrimary,
     },
@@ -562,7 +563,7 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: 4,
     },
     weekText: {
-      fontSize: 12,
+      fontSize: fs(12),
       fontWeight: "700",
       color: colors.textSecondary,
     },
@@ -592,7 +593,7 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.primary,
     },
     dayText: {
-      fontSize: 14,
+      fontSize: fs(14),
       fontWeight: "500",
       color: colors.textPrimary,
     },
@@ -612,7 +613,7 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: 6,
     },
     sectionLabel: {
-      fontSize: 12,
+      fontSize: fs(12),
       fontWeight: "700",
       color: colors.textSecondary,
       textTransform: "uppercase",
@@ -639,7 +640,7 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.primary,
     },
     gridChipText: {
-      fontSize: 13,
+      fontSize: fs(13),
       fontWeight: "600",
       color: colors.textPrimary,
     },
@@ -662,12 +663,12 @@ function createStyles(colors: ThemeColors) {
       borderRadius: 8,
     },
     quickBtnHojeText: {
-      fontSize: 13,
+      fontSize: fs(13),
       fontWeight: "700",
       color: colors.primary,
     },
     quickBtnLimparText: {
-      fontSize: 13,
+      fontSize: fs(13),
       fontWeight: "600",
       color: colors.textSecondary,
     },
@@ -692,12 +693,12 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.primary,
     },
     modalBtnCancelText: {
-      fontSize: 14,
+      fontSize: fs(14),
       color: colors.textPrimary,
       fontWeight: "600",
     },
     modalBtnConfirmText: {
-      fontSize: 14,
+      fontSize: fs(14),
       color: "#FFFFFF",
       fontWeight: "700",
     },

@@ -31,8 +31,8 @@ export function SeletorFoto({
   onRemover,
   disabled = false,
 }: SeletorFotoProps): React.ReactElement {
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, fontScale } = useTheme();
+  const styles = useMemo(() => createStyles(colors, fontScale), [colors, fontScale]);
   const [erroTamanho, setErroTamanho] = React.useState<string | null>(null);
 
   const handleEscolherFoto = async () => {
@@ -138,13 +138,14 @@ export function SeletorFoto({
   );
 }
 
-function createStyles(colors: ThemeColors) {
+function createStyles(colors: ThemeColors, fontScale: number) {
+  const fs = (size: number) => Math.round(size * fontScale);
   return StyleSheet.create({
     container: {
       marginBottom: 14,
     },
     label: {
-      fontSize: 14,
+      fontSize: fs(14),
       fontWeight: "600",
       color: colors.textPrimary,
       marginBottom: 8,
@@ -189,7 +190,7 @@ function createStyles(colors: ThemeColors) {
       borderRadius: 10,
     },
     uploadBtnText: {
-      fontSize: 13,
+      fontSize: fs(13),
       fontWeight: "600",
       color: colors.primary,
     },
@@ -205,11 +206,11 @@ function createStyles(colors: ThemeColors) {
       opacity: 0.6,
     },
     helperText: {
-      fontSize: 12,
+      fontSize: fs(12),
       color: colors.textSecondary,
     },
     errorText: {
-      fontSize: 12,
+      fontSize: fs(12),
       color: colors.danger,
       fontWeight: "600",
     },

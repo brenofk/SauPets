@@ -24,8 +24,8 @@ import {
 } from "../../utils/validacoes";
 
 export default function Cadastro({ navigation }: any) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, fontScale } = useTheme();
+  const styles = useMemo(() => createStyles(colors, fontScale), [colors, fontScale]);
   const [nome, setNome] = useState("");
   const [cpf, setCpf] = useState("");
   const [email, setEmail] = useState("");
@@ -329,7 +329,9 @@ export default function Cadastro({ navigation }: any) {
   );
 }
 
-function createStyles(colors: ThemeColors) {
+function createStyles(colors: ThemeColors, fontScale: number) {
+  const fs = (size: number) => Math.round(size * fontScale);
+
   return StyleSheet.create({
     screen: {
       flex: 1,
@@ -346,13 +348,13 @@ function createStyles(colors: ThemeColors) {
       marginBottom: 24,
     },
     appName: {
-      fontSize: 26,
+      fontSize: fs(26),
       fontWeight: "700",
       color: colors.textPrimary,
       marginTop: 8,
     },
     brandSubtitle: {
-      fontSize: 14,
+      fontSize: fs(14),
       color: colors.textSecondary,
       textAlign: "center",
       marginTop: 2,
@@ -373,20 +375,20 @@ function createStyles(colors: ThemeColors) {
       elevation: 3,
     },
     title: {
-      fontSize: 20,
+      fontSize: fs(20),
       fontWeight: "700",
       textAlign: "center",
       color: colors.textPrimary,
       marginBottom: 4,
     },
     subtitle: {
-      fontSize: 14,
+      fontSize: fs(14),
       textAlign: "center",
       marginBottom: 18,
       color: colors.textSecondary,
     },
     label: {
-      fontSize: 13,
+      fontSize: fs(13),
       fontWeight: "600",
       color: colors.textPrimary,
       marginBottom: 6,
@@ -399,7 +401,7 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: 11,
       marginBottom: 12,
       backgroundColor: colors.bg,
-      fontSize: 14,
+      fontSize: fs(14),
       color: colors.textPrimary,
     },
     passwordContainer: {
@@ -432,12 +434,12 @@ function createStyles(colors: ThemeColors) {
       borderRadius: 3,
     },
     strengthLabel: {
-      fontSize: 12,
+      fontSize: fs(12),
       fontWeight: "700",
       marginBottom: 4,
     },
     checklistItem: {
-      fontSize: 12,
+      fontSize: fs(12),
       marginBottom: 2,
     },
     button: {
@@ -450,25 +452,25 @@ function createStyles(colors: ThemeColors) {
     },
     buttonText: {
       color: "#FFFFFF",
-      fontSize: 16,
+      fontSize: fs(16),
       fontWeight: "600",
     },
     erro: {
       color: colors.danger,
-      fontSize: 13,
+      fontSize: fs(13),
       marginBottom: 10,
       textAlign: "center",
     },
     fieldError: {
       color: colors.danger,
-      fontSize: 12,
+      fontSize: fs(12),
       fontWeight: "500",
       marginTop: -8,
       marginBottom: 10,
     },
     loginText: {
       textAlign: "center",
-      fontSize: 14,
+      fontSize: fs(14),
       color: colors.textSecondary,
     },
     loginLink: {

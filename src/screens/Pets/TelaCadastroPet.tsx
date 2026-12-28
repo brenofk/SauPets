@@ -32,8 +32,8 @@ const TelaCadastroPet = () => {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<CadastroPetRouteProp>();
   const { user, authFetch } = useContext(AuthContext);
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, fontScale } = useTheme();
+  const styles = useMemo(() => createStyles(colors, fontScale), [colors, fontScale]);
 
   const handleVoltar = (isDesktop: boolean) => {
     if (route.params?.abrirMenuAoVoltar && !isDesktop) {
@@ -383,7 +383,9 @@ const TelaCadastroPet = () => {
 
 export default TelaCadastroPet;
 
-function createStyles(colors: ThemeColors) {
+function createStyles(colors: ThemeColors, fontScale: number) {
+  const fs = (size: number) => Math.round(size * fontScale);
+
   return StyleSheet.create({
     screen: {
       flex: 1,
@@ -407,12 +409,12 @@ function createStyles(colors: ThemeColors) {
       alignItems: "center",
     },
     headerTitle: {
-      fontSize: 20,
+      fontSize: fs(20),
       fontWeight: "700",
       color: colors.textPrimary,
     },
     headerSubtitle: {
-      fontSize: 13,
+      fontSize: fs(13),
       color: colors.textSecondary,
       marginTop: 2,
     },
@@ -430,7 +432,7 @@ function createStyles(colors: ThemeColors) {
       elevation: 2,
     },
     label: {
-      fontSize: 14,
+      fontSize: fs(14),
       fontWeight: "600",
       color: colors.textPrimary,
       marginBottom: 8,
@@ -441,7 +443,7 @@ function createStyles(colors: ThemeColors) {
     optional: {
       fontWeight: "400",
       color: colors.textSecondary,
-      fontSize: 12,
+      fontSize: fs(12),
     },
     input: {
       width: "100%",
@@ -451,7 +453,7 @@ function createStyles(colors: ThemeColors) {
       borderRadius: 10,
       borderWidth: 1,
       borderColor: colors.border,
-      fontSize: 15,
+      fontSize: fs(15),
       color: colors.textPrimary,
       marginBottom: 18,
     },
@@ -461,16 +463,19 @@ function createStyles(colors: ThemeColors) {
     },
     optionsRow: {
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: 10,
       marginBottom: 18,
     },
     optionChip: {
       flex: 1,
+      minWidth: 120,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
       gap: 8,
       paddingVertical: 12,
+      paddingHorizontal: 10,
       borderRadius: 10,
       borderWidth: 1.5,
       borderColor: colors.border,
@@ -484,7 +489,7 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.danger,
     },
     optionChipText: {
-      fontSize: 14,
+      fontSize: fs(14),
       fontWeight: "600",
       color: colors.textSecondary,
     },
@@ -504,7 +509,7 @@ function createStyles(colors: ThemeColors) {
     primaryButtonText: {
       color: "#FFFFFF",
       fontWeight: "600",
-      fontSize: 15,
+      fontSize: fs(15),
     },
   });
 }

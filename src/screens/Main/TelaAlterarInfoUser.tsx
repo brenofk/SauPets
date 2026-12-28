@@ -36,8 +36,8 @@ type NavigationProps = NativeStackNavigationProp<RootStackParamList>;
 export default function TelaAlterarInfoUser() {
   const navigation = useNavigation<NavigationProps>();
   const { user, updateUser, authFetch } = useAuth();
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, fontScale } = useTheme();
+  const styles = useMemo(() => createStyles(colors, fontScale), [colors, fontScale]);
 
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
@@ -409,7 +409,9 @@ export default function TelaAlterarInfoUser() {
   );
 }
 
-function createStyles(colors: ThemeColors) {
+function createStyles(colors: ThemeColors, fontScale: number) {
+  const fs = (size: number) => Math.round(size * fontScale);
+
   return StyleSheet.create({
     screen: {
       flex: 1,
@@ -432,12 +434,12 @@ function createStyles(colors: ThemeColors) {
       alignItems: "center",
     },
     titulo: {
-      fontSize: 20,
+      fontSize: fs(20),
       fontWeight: "700",
       color: colors.textPrimary,
     },
     subtitulo: {
-      fontSize: 13,
+      fontSize: fs(13),
       color: colors.textSecondary,
       marginTop: 2,
     },
@@ -454,7 +456,7 @@ function createStyles(colors: ThemeColors) {
       elevation: 2,
     },
     label: {
-      fontSize: 14,
+      fontSize: fs(14),
       fontWeight: "600",
       color: colors.textPrimary,
       marginBottom: 6,
@@ -462,7 +464,7 @@ function createStyles(colors: ThemeColors) {
     optional: {
       fontWeight: "400",
       color: colors.textSecondary,
-      fontSize: 12,
+      fontSize: fs(12),
     },
     input: {
       width: "100%",
@@ -473,7 +475,7 @@ function createStyles(colors: ThemeColors) {
       marginBottom: 14,
       borderWidth: 1,
       borderColor: colors.border,
-      fontSize: 15,
+      fontSize: fs(15),
       color: colors.textPrimary,
     },
     inputError: {
@@ -511,12 +513,12 @@ function createStyles(colors: ThemeColors) {
       borderRadius: 3,
     },
     strengthLabel: {
-      fontSize: 12,
+      fontSize: fs(12),
       fontWeight: "700",
       marginBottom: 4,
     },
     checklistItem: {
-      fontSize: 12,
+      fontSize: fs(12),
       marginBottom: 2,
     },
     erroBox: {
@@ -527,7 +529,7 @@ function createStyles(colors: ThemeColors) {
     },
     erro: {
       color: colors.danger,
-      fontSize: 13,
+      fontSize: fs(13),
       fontWeight: "500",
       textAlign: "center",
     },
@@ -542,7 +544,7 @@ function createStyles(colors: ThemeColors) {
     },
     textoBotao: {
       color: "#FFFFFF",
-      fontSize: 15,
+      fontSize: fs(15),
       fontWeight: "600",
     },
     botaoVoltar: {
@@ -556,7 +558,7 @@ function createStyles(colors: ThemeColors) {
     },
     textoVoltar: {
       color: colors.primary,
-      fontSize: 15,
+      fontSize: fs(15),
       fontWeight: "600",
     },
   });

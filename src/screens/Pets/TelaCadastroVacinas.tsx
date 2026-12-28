@@ -64,8 +64,8 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
   };
 
   const { user, authFetch } = useContext(AuthContext);
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, fontScale } = useTheme();
+  const styles = useMemo(() => createStyles(colors, fontScale), [colors, fontScale]);
   const [pets, setPets] = useState<PetItem[]>([]);
   const [selectedPetId, setSelectedPetId] = useState<string>("");
   const [vacina, setVacina] = useState("");
@@ -644,7 +644,9 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
   );
 }
 
-function createStyles(colors: ThemeColors) {
+function createStyles(colors: ThemeColors, fontScale: number) {
+  const fs = (size: number) => Math.round(size * fontScale);
+
   return StyleSheet.create({
     screen: {
       flex: 1,
@@ -668,12 +670,12 @@ function createStyles(colors: ThemeColors) {
       alignItems: "center",
     },
     headerTitle: {
-      fontSize: 20,
+      fontSize: fs(20),
       fontWeight: "700",
       color: colors.textPrimary,
     },
     headerSubtitle: {
-      fontSize: 13,
+      fontSize: fs(13),
       color: colors.textSecondary,
       marginTop: 2,
     },
@@ -697,10 +699,10 @@ function createStyles(colors: ThemeColors) {
     },
     loadingText: {
       color: colors.textSecondary,
-      fontSize: 14,
+      fontSize: fs(14),
     },
     label: {
-      fontSize: 14,
+      fontSize: fs(14),
       fontWeight: "600",
       color: colors.textPrimary,
       marginBottom: 8,
@@ -711,7 +713,7 @@ function createStyles(colors: ThemeColors) {
     optional: {
       fontWeight: "400",
       color: colors.textSecondary,
-      fontSize: 12,
+      fontSize: fs(12),
     },
     petSelector: {
       flexDirection: "row",
@@ -749,7 +751,7 @@ function createStyles(colors: ThemeColors) {
       flex: 1,
     },
     petSelectorText: {
-      fontSize: 15,
+      fontSize: fs(15),
       fontWeight: "600",
       color: colors.textPrimary,
     },
@@ -758,13 +760,14 @@ function createStyles(colors: ThemeColors) {
       color: colors.textSecondary,
     },
     petSelectorSub: {
-      fontSize: 12,
+      fontSize: fs(12),
       color: colors.textSecondary,
       marginTop: 1,
     },
     emptyPetsInline: {
       flexDirection: "row",
       alignItems: "center",
+      flexWrap: "wrap",
       justifyContent: "space-between",
       gap: 10,
       backgroundColor: colors.primaryLight,
@@ -776,7 +779,7 @@ function createStyles(colors: ThemeColors) {
     },
     emptyPetsInlineText: {
       flex: 1,
-      fontSize: 13,
+      fontSize: fs(13),
       color: colors.textPrimary,
     },
     emptyPetsInlineBtn: {
@@ -791,7 +794,7 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.primary,
     },
     emptyPetsInlineBtnText: {
-      fontSize: 12,
+      fontSize: fs(12),
       fontWeight: "700",
       color: colors.primary,
     },
@@ -810,7 +813,7 @@ function createStyles(colors: ThemeColors) {
       marginBottom: 10,
     },
     lembreteTitle: {
-      fontSize: 13,
+      fontSize: fs(13),
       fontWeight: "600",
       color: colors.textPrimary,
     },
@@ -833,7 +836,7 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.primaryLight,
     },
     lembreteChipText: {
-      fontSize: 12,
+      fontSize: fs(12),
       fontWeight: "600",
       color: colors.textSecondary,
     },
@@ -841,7 +844,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.primary,
     },
     lembreteHint: {
-      fontSize: 12,
+      fontSize: fs(12),
       color: colors.textSecondary,
     },
     modalOverlay: {
@@ -872,7 +875,7 @@ function createStyles(colors: ThemeColors) {
       marginBottom: 14,
     },
     modalTitle: {
-      fontSize: 18,
+      fontSize: fs(18),
       fontWeight: "700",
       color: colors.textPrimary,
     },
@@ -900,7 +903,7 @@ function createStyles(colors: ThemeColors) {
     searchInput: {
       flex: 1,
       paddingVertical: 9,
-      fontSize: 14,
+      fontSize: fs(14),
       color: colors.textPrimary,
     },
     modalList: {
@@ -933,19 +936,19 @@ function createStyles(colors: ThemeColors) {
       flex: 1,
     },
     petOptionName: {
-      fontSize: 15,
+      fontSize: fs(15),
       fontWeight: "600",
       color: colors.textPrimary,
     },
     petOptionType: {
-      fontSize: 12,
+      fontSize: fs(12),
       color: colors.textSecondary,
       marginTop: 1,
     },
     noResultsText: {
       textAlign: "center",
       color: colors.textSecondary,
-      fontSize: 14,
+      fontSize: fs(14),
       paddingVertical: 20,
     },
     modalEmptyBox: {
@@ -962,7 +965,7 @@ function createStyles(colors: ThemeColors) {
       justifyContent: "center",
     },
     modalEmptyText: {
-      fontSize: 14,
+      fontSize: fs(14),
       color: colors.textSecondary,
       textAlign: "center",
     },
@@ -976,7 +979,7 @@ function createStyles(colors: ThemeColors) {
       borderRadius: 10,
     },
     modalEmptyBtnText: {
-      fontSize: 14,
+      fontSize: fs(14),
       fontWeight: "700",
       color: "#FFFFFF",
     },
@@ -988,7 +991,7 @@ function createStyles(colors: ThemeColors) {
       borderRadius: 10,
       borderWidth: 1,
       borderColor: colors.border,
-      fontSize: 15,
+      fontSize: fs(15),
       color: colors.textPrimary,
       marginBottom: 14,
     },
@@ -998,7 +1001,7 @@ function createStyles(colors: ThemeColors) {
     },
     erroTexto: {
       color: colors.danger,
-      fontSize: 12,
+      fontSize: fs(12),
       marginTop: -8,
       marginBottom: 12,
       fontWeight: "500",
@@ -1016,7 +1019,7 @@ function createStyles(colors: ThemeColors) {
     primaryButtonText: {
       color: "#FFFFFF",
       fontWeight: "600",
-      fontSize: 15,
+      fontSize: fs(15),
     },
   });
 }

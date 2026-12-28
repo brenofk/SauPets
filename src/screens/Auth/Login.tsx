@@ -26,8 +26,8 @@ type LoginScreenNavigationProp = NativeStackNavigationProp<
 export default function Login() {
   const navigation = useNavigation<LoginScreenNavigationProp>();
   const { signIn } = useContext(AuthContext);
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, fontScale } = useTheme();
+  const styles = useMemo(() => createStyles(colors, fontScale), [colors, fontScale]);
 
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
@@ -164,7 +164,9 @@ export default function Login() {
   );
 }
 
-function createStyles(colors: ThemeColors) {
+function createStyles(colors: ThemeColors, fontScale: number) {
+  const fs = (size: number) => Math.round(size * fontScale);
+
   return StyleSheet.create({
     container: {
       flex: 1,
@@ -179,8 +181,8 @@ function createStyles(colors: ThemeColors) {
       alignItems: "center",
     },
     logoContainer: { alignItems: "center", marginBottom: 30 },
-    appName: { fontSize: 26, fontWeight: "bold", color: colors.textPrimary, marginTop: 10 },
-    subtitle: { fontSize: 14, color: colors.textSecondary, textAlign: "center" },
+    appName: { fontSize: fs(26), fontWeight: "bold", color: colors.textPrimary, marginTop: 10 },
+    subtitle: { fontSize: fs(14), color: colors.textSecondary, textAlign: "center" },
     card: {
       width: "100%",
       maxWidth: 460,
@@ -197,14 +199,14 @@ function createStyles(colors: ThemeColors) {
       elevation: 3,
     },
     title: {
-      fontSize: 20,
+      fontSize: fs(20),
       fontWeight: "600",
       marginBottom: 4,
       textAlign: "center",
       color: colors.textPrimary,
     },
     description: {
-      fontSize: 14,
+      fontSize: fs(14),
       color: colors.textSecondary,
       marginBottom: 16,
       textAlign: "center",
@@ -220,10 +222,10 @@ function createStyles(colors: ThemeColors) {
       paddingHorizontal: 10,
     },
     icon: { marginRight: 8 },
-    input: { flex: 1, paddingVertical: 10, fontSize: 14, color: colors.textPrimary },
+    input: { flex: 1, paddingVertical: 10, fontSize: fs(14), color: colors.textPrimary },
     forgotText: {
       color: colors.primary,
-      fontSize: 13,
+      fontSize: fs(13),
       textAlign: "right",
       marginBottom: 16,
     },
@@ -234,12 +236,12 @@ function createStyles(colors: ThemeColors) {
       alignItems: "center",
       marginBottom: 16,
     },
-    buttonText: { color: "#FFFFFF", fontSize: 16, fontWeight: "600" },
-    registerText: { fontSize: 14, textAlign: "center", color: colors.textSecondary },
+    buttonText: { color: "#FFFFFF", fontSize: fs(16), fontWeight: "600" },
+    registerText: { fontSize: fs(14), textAlign: "center", color: colors.textSecondary },
     registerLink: { color: colors.primary, fontWeight: "600" },
     errorText: {
       color: colors.danger,
-      fontSize: 12,
+      fontSize: fs(12),
       marginBottom: 8,
       marginLeft: 4,
       textAlign: "center",

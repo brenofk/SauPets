@@ -22,7 +22,7 @@ import { RootStackParamList } from "../../routes/AppRoutes";
 import { AuthContext } from "../../contexts/AuthContext";
 import { useTheme, ThemePreference } from "../../contexts/ThemeContext";
 import { API_URL } from "../../config/config";
-import { ColorBlindMode, ThemeColors } from "../../estilos/cores";
+import { ColorBlindMode, FontScaleMode, ThemeColors } from "../../estilos/cores";
 import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
 import { LayoutPrincipal } from "../../components/LayoutPrincipal";
 import {
@@ -48,8 +48,11 @@ export default function TelaConfiguracao() {
     setColorBlindMode,
     highContrast,
     setHighContrast,
+    fontScaleMode,
+    fontScale,
+    setFontScaleMode,
   } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const styles = useMemo(() => createStyles(colors, fontScale), [colors, fontScale]);
   const [excluindo, setExcluindo] = useState(false);
   const [lembretesAtivos, setLembretesAtivosState] = useState(true);
   const [testandoNotificacao, setTestandoNotificacao] = useState(false);
@@ -445,6 +448,54 @@ export default function TelaConfiguracao() {
               </View>
 
               <Text style={[styles.subSectionLabel, { marginTop: 14 }]}>
+                Tamanho da fonte
+              </Text>
+              <View style={styles.themeRow}>
+                {(
+                  [
+                    { id: "normal", label: "Normal", pct: "100%" },
+                    { id: "large", label: "Grande", pct: "115%" },
+                    { id: "extra-large", label: "Extra grande", pct: "130%" },
+                  ] as { id: FontScaleMode; label: string; pct: string }[]
+                ).map((opcao) => {
+                  const ativo = fontScaleMode === opcao.id;
+                  return (
+                    <TouchableOpacity
+                      key={opcao.id}
+                      onPress={() => setFontScaleMode(opcao.id)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Tamanho da fonte ${opcao.label} (${opcao.pct})`}
+                      accessibilityState={{ selected: ativo }}
+                      style={[
+                        styles.themeChip,
+                        ativo && styles.themeChipActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.fontScaleBadge,
+                          ativo && styles.themeChipTextActive,
+                        ]}
+                      >
+                        A
+                      </Text>
+                      <Text
+                        style={[
+                          styles.themeChipText,
+                          ativo && styles.themeChipTextActive,
+                        ]}
+                      >
+                        {opcao.label} ({opcao.pct})
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              <Text style={styles.fontPreviewText}>
+                Exemplo de leitura com o tamanho selecionado
+              </Text>
+
+              <Text style={[styles.subSectionLabel, { marginTop: 14 }]}>
                 Prévia das cores de status
               </Text>
               <View style={styles.previewRow}>
@@ -698,7 +749,9 @@ export default function TelaConfiguracao() {
   );
 }
 
-function createStyles(colors: ThemeColors) {
+function createStyles(colors: ThemeColors, fontScale: number) {
+  const fs = (size: number) => Math.round(size * fontScale);
+
   return StyleSheet.create({
     headerContainer: {
       flexDirection: "row",
@@ -720,12 +773,12 @@ function createStyles(colors: ThemeColors) {
       flex: 1,
     },
     headerText: {
-      fontSize: 20,
+      fontSize: fs(20),
       fontWeight: "700",
       color: colors.textPrimary,
     },
     headerSubtitle: {
-      fontSize: 13,
+      fontSize: fs(13),
       color: colors.textSecondary,
       marginTop: 2,
     },
@@ -743,7 +796,7 @@ function createStyles(colors: ThemeColors) {
       marginBottom: 16,
     },
     cardSectionTitle: {
-      fontSize: 13,
+      fontSize: fs(13),
       fontWeight: "700",
       color: colors.textSecondary,
       textTransform: "uppercase",
@@ -757,7 +810,7 @@ function createStyles(colors: ThemeColors) {
       marginBottom: 14,
     },
     subSectionLabel: {
-      fontSize: 13,
+      fontSize: fs(13),
       fontWeight: "600",
       color: colors.textPrimary,
       marginBottom: 8,
@@ -770,12 +823,13 @@ function createStyles(colors: ThemeColors) {
     themeChip: {
       flex: 1,
       minWidth: 96,
+      minHeight: 42,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
       gap: 6,
       paddingVertical: 10,
-      paddingHorizontal: 6,
+      paddingHorizontal: 8,
       borderRadius: 10,
       borderWidth: 1.5,
       borderColor: colors.border,
@@ -786,13 +840,30 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.primaryLight,
     },
     themeChipText: {
-      fontSize: 13,
+      fontSize: fs(13),
       fontWeight: "600",
       color: colors.textSecondary,
     },
     themeChipTextActive: {
       color: colors.primary,
       fontWeight: "700",
+    },
+    fontScaleBadge: {
+      fontSize: fs(14),
+      fontWeight: "800",
+      color: colors.textSecondary,
+    },
+    fontPreviewText: {
+      fontSize: fs(14),
+      lineHeight: fs(20),
+      color: colors.textPrimary,
+      backgroundColor: colors.bg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingVertical: 10,
+      paddingHorizontal: 12,
+      marginTop: 10,
     },
     colorBlindList: {
       gap: 8,
@@ -812,7 +883,7 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.primaryLight,
     },
     colorBlindTitle: {
-      fontSize: 14,
+      fontSize: fs(14),
       fontWeight: "700",
       color: colors.textPrimary,
     },
@@ -820,7 +891,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.primary,
     },
     colorBlindDesc: {
-      fontSize: 12,
+      fontSize: fs(12),
       color: colors.textSecondary,
       marginTop: 2,
     },
@@ -855,7 +926,7 @@ function createStyles(colors: ThemeColors) {
       borderRadius: 4,
     },
     previewLabel: {
-      fontSize: 12,
+      fontSize: fs(12),
       fontWeight: "700",
     },
     accountSummary: {
@@ -879,12 +950,12 @@ function createStyles(colors: ThemeColors) {
       borderRadius: 21,
     },
     accountName: {
-      fontSize: 16,
+      fontSize: fs(16),
       fontWeight: "700",
       color: colors.textPrimary,
     },
     accountEmail: {
-      fontSize: 13,
+      fontSize: fs(13),
       color: colors.textSecondary,
       marginTop: 2,
     },
@@ -914,12 +985,12 @@ function createStyles(colors: ThemeColors) {
     },
     optionText: {
       flex: 1,
-      fontSize: 15,
+      fontSize: fs(15),
       fontWeight: "600",
       color: colors.textPrimary,
     },
     optionSubtext: {
-      fontSize: 12,
+      fontSize: fs(12),
       color: colors.textSecondary,
       marginTop: 2,
     },
@@ -936,7 +1007,7 @@ function createStyles(colors: ThemeColors) {
     },
     secondaryButtonText: {
       color: colors.primary,
-      fontSize: 15,
+      fontSize: fs(15),
       fontWeight: "600",
     },
   });

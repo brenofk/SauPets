@@ -47,8 +47,8 @@ export function LayoutPrincipal({
 }: LayoutPrincipalProps): React.ReactElement {
   const navigation = useNavigation<NavigationProp>();
   const { user, signOut, authFetch } = useContext(AuthContext);
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, fontScale } = useTheme();
+  const styles = useMemo(() => createStyles(colors, fontScale), [colors, fontScale]);
   const { width } = useWindowDimensions();
 
   const isTabletOrDesktop = width >= 768;
@@ -238,7 +238,8 @@ export function LayoutPrincipal({
   );
 }
 
-function createStyles(colors: ThemeColors) {
+function createStyles(colors: ThemeColors, fontScale: number) {
+  const fs = (size: number) => Math.round(size * fontScale);
   return StyleSheet.create({
     screen: {
       flex: 1,
@@ -294,7 +295,7 @@ function createStyles(colors: ThemeColors) {
       marginBottom: 10,
     },
     sobreTitle: {
-      fontSize: 22,
+      fontSize: fs(22),
       fontWeight: "800",
       color: colors.textPrimary,
     },
@@ -306,15 +307,15 @@ function createStyles(colors: ThemeColors) {
       borderRadius: 12,
     },
     sobreVersionText: {
-      fontSize: 12,
+      fontSize: fs(12),
       fontWeight: "700",
       color: colors.primary,
     },
     sobreDesc: {
-      fontSize: 14,
+      fontSize: fs(14),
       color: colors.textSecondary,
       textAlign: "center",
-      lineHeight: 20,
+      lineHeight: fs(20),
       marginBottom: 16,
     },
     sobreCreditsBox: {
@@ -332,7 +333,7 @@ function createStyles(colors: ThemeColors) {
       justifyContent: "center",
     },
     sobreCreditsText: {
-      fontSize: 12,
+      fontSize: fs(12),
       fontWeight: "600",
       color: colors.textPrimary,
       flexShrink: 1,
@@ -346,7 +347,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: "center",
     },
     sobreCloseText: {
-      fontSize: 14,
+      fontSize: fs(14),
       fontWeight: "700",
       color: colors.surface,
     },

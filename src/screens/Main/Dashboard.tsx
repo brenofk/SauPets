@@ -73,8 +73,8 @@ type Props = {
 
 export default function Dashboard({ navigation, route }: Props) {
   const { user, signOut, authFetch } = useContext(AuthContext);
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, fontScale } = useTheme();
+  const styles = useMemo(() => createStyles(colors, fontScale), [colors, fontScale]);
   const { width } = useWindowDimensions();
   const isTabletOrDesktop = width >= 768;
   const isDesktop = width >= 1024;
@@ -1263,7 +1263,9 @@ export default function Dashboard({ navigation, route }: Props) {
   );
 }
 
-function createStyles(colors: ThemeColors) {
+function createStyles(colors: ThemeColors, fontScale: number) {
+  const fs = (size: number) => Math.round(size * fontScale);
+
   return StyleSheet.create({
   screen: {
     flex: 1,
@@ -1309,11 +1311,11 @@ function createStyles(colors: ThemeColors) {
     marginLeft: 12,
   },
   greetingLabel: {
-    fontSize: 12,
+    fontSize: fs(12),
     color: colors.textSecondary,
   },
   headerText: {
-    fontSize: 18,
+    fontSize: fs(18),
     fontWeight: "700",
     color: colors.textPrimary,
   },
@@ -1363,37 +1365,41 @@ function createStyles(colors: ThemeColors) {
     marginBottom: 10,
   },
   statValue: {
-    fontSize: 22,
+    fontSize: fs(22),
     fontWeight: "700",
     color: colors.textPrimary,
   },
   statLabel: {
-    fontSize: 13,
+    fontSize: fs(13),
     color: colors.textSecondary,
     marginTop: 2,
   },
   actions: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: 10,
     marginBottom: 24,
   },
   primaryActionButton: {
     flex: 1,
+    minWidth: 140,
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
     gap: 6,
     backgroundColor: colors.primary,
     paddingVertical: 13,
+    paddingHorizontal: 10,
     borderRadius: 12,
   },
   primaryActionText: {
     color: "#FFFFFF",
     fontWeight: "600",
-    fontSize: 14,
+    fontSize: fs(14),
   },
   secondaryActionButton: {
     flex: 1,
+    minWidth: 140,
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
@@ -1402,12 +1408,13 @@ function createStyles(colors: ThemeColors) {
     borderWidth: 1.5,
     borderColor: colors.primary,
     paddingVertical: 13,
+    paddingHorizontal: 10,
     borderRadius: 12,
   },
   secondaryActionText: {
     color: colors.primary,
     fontWeight: "600",
-    fontSize: 14,
+    fontSize: fs(14),
   },
   successBanner: {
     flexDirection: "row",
@@ -1423,11 +1430,11 @@ function createStyles(colors: ThemeColors) {
   successBannerText: {
     color: colors.primary,
     fontWeight: "600",
-    fontSize: 13,
+    fontSize: fs(13),
     flex: 1,
   },
   sectionTitle: {
-    fontSize: 16,
+    fontSize: fs(16),
     fontWeight: "700",
     color: colors.textPrimary,
     marginBottom: 10,
@@ -1444,7 +1451,7 @@ function createStyles(colors: ThemeColors) {
   },
   emptyCardText: {
     color: colors.textSecondary,
-    fontSize: 14,
+    fontSize: fs(14),
   },
   itemCard: {
     flexDirection: "row",
@@ -1483,17 +1490,17 @@ function createStyles(colors: ThemeColors) {
     alignItems: "center",
   },
   itemTitle: {
-    fontSize: 15,
+    fontSize: fs(15),
     fontWeight: "700",
     color: colors.textPrimary,
   },
   itemSubtitle: {
-    fontSize: 13,
+    fontSize: fs(13),
     color: colors.textSecondary,
     marginTop: 2,
   },
   itemMeta: {
-    fontSize: 12,
+    fontSize: fs(12),
     color: colors.textSecondary,
     marginTop: 4,
   },
@@ -1528,13 +1535,13 @@ function createStyles(colors: ThemeColors) {
     maxWidth: 400,
   },
   modalTitle: {
-    fontSize: 18,
+    fontSize: fs(18),
     fontWeight: "700",
     color: colors.textPrimary,
     marginBottom: 12,
   },
   modalMessage: {
-    fontSize: 15,
+    fontSize: fs(15),
     color: colors.textSecondary,
     marginBottom: 16,
   },
@@ -1612,12 +1619,12 @@ function createStyles(colors: ThemeColors) {
     justifyContent: "center",
   },
   petModalTitle: {
-    fontSize: 18,
+    fontSize: fs(18),
     fontWeight: "700",
     color: colors.textPrimary,
   },
   petModalSubtitle: {
-    fontSize: 13,
+    fontSize: fs(13),
     color: colors.textSecondary,
     marginTop: 2,
   },
@@ -1637,20 +1644,21 @@ function createStyles(colors: ThemeColors) {
     marginVertical: 14,
   },
   petFieldLabel: {
-    fontSize: 13,
+    fontSize: fs(13),
     fontWeight: "600",
     color: colors.textPrimary,
     marginBottom: 6,
   },
   petFieldHeader: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "baseline",
     justifyContent: "space-between",
     gap: 8,
     marginBottom: 6,
   },
   petFieldHint: {
-    fontSize: 11,
+    fontSize: fs(11),
     color: colors.textSecondary,
   },
   petInputError: {
@@ -1658,13 +1666,13 @@ function createStyles(colors: ThemeColors) {
     backgroundColor: colors.dangerLight,
   },
   petFieldError: {
-    fontSize: 12,
+    fontSize: fs(12),
     color: colors.danger,
     fontWeight: "500",
     marginBottom: 14,
   },
   modalInlineError: {
-    fontSize: 13,
+    fontSize: fs(13),
     color: colors.danger,
     fontWeight: "600",
     marginTop: 2,
@@ -1677,7 +1685,7 @@ function createStyles(colors: ThemeColors) {
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 11,
-    fontSize: 15,
+    fontSize: fs(15),
     marginBottom: 14,
     backgroundColor: colors.bg,
     color: colors.textPrimary,
@@ -1688,16 +1696,19 @@ function createStyles(colors: ThemeColors) {
   },
   segmentedRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: 10,
     marginBottom: 14,
   },
   segmentedBtn: {
     flex: 1,
+    minWidth: 110,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
     paddingVertical: 11,
+    paddingHorizontal: 8,
     borderRadius: 12,
     borderWidth: 1.5,
     borderColor: colors.border,
@@ -1708,7 +1719,7 @@ function createStyles(colors: ThemeColors) {
     borderColor: colors.primary,
   },
   segmentedText: {
-    fontSize: 14,
+    fontSize: fs(14),
     fontWeight: "600",
     color: colors.textSecondary,
   },
@@ -1729,11 +1740,11 @@ function createStyles(colors: ThemeColors) {
   pesoInput: {
     flex: 1,
     paddingVertical: 11,
-    fontSize: 15,
+    fontSize: fs(15),
     color: colors.textPrimary,
   },
   pesoSuffix: {
-    fontSize: 14,
+    fontSize: fs(14),
     fontWeight: "600",
     color: colors.textSecondary,
     marginLeft: 8,
@@ -1761,12 +1772,12 @@ function createStyles(colors: ThemeColors) {
     backgroundColor: colors.primary,
   },
   petCancelText: {
-    fontSize: 14,
+    fontSize: fs(14),
     fontWeight: "600",
     color: colors.textPrimary,
   },
   petSaveText: {
-    fontSize: 14,
+    fontSize: fs(14),
     fontWeight: "700",
     color: "#FFFFFF",
   },
@@ -1799,7 +1810,7 @@ function createStyles(colors: ThemeColors) {
     marginBottom: 10,
   },
   sobreTitle: {
-    fontSize: 22,
+    fontSize: fs(22),
     fontWeight: "800",
     color: colors.textPrimary,
   },
@@ -1811,15 +1822,15 @@ function createStyles(colors: ThemeColors) {
     borderRadius: 12,
   },
   sobreVersionText: {
-    fontSize: 12,
+    fontSize: fs(12),
     fontWeight: "700",
     color: colors.primary,
   },
   sobreDesc: {
-    fontSize: 14,
+    fontSize: fs(14),
     color: colors.textSecondary,
     textAlign: "center",
-    lineHeight: 20,
+    lineHeight: fs(20),
     marginBottom: 16,
   },
   sobreCreditsBox: {
@@ -1837,7 +1848,7 @@ function createStyles(colors: ThemeColors) {
     justifyContent: "center",
   },
   sobreCreditsText: {
-    fontSize: 12,
+    fontSize: fs(12),
     fontWeight: "600",
     color: colors.textPrimary,
     flexShrink: 1,
@@ -1851,7 +1862,7 @@ function createStyles(colors: ThemeColors) {
     alignItems: "center",
   },
   sobreCloseText: {
-    fontSize: 14,
+    fontSize: fs(14),
     fontWeight: "700",
     color: "#FFFFFF",
   },
