@@ -1,5 +1,5 @@
 // src/screens/Main/TelaAlterarInfoUser.tsx
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   View,
   Text,
@@ -13,11 +13,12 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { useAuth } from "../../contexts/AuthContext";
+import { useTheme } from "../../contexts/ThemeContext";
 import { useNavigation } from "@react-navigation/native";
 import { RootStackParamList } from "../../routes/AppRoutes";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { API_URL } from "../../config/config";
-import { COLORS } from "../../estilos/cores";
+import { ThemeColors } from "../../estilos/cores";
 import ModalFeedback from "../../components/ModalFeedback";
 import { LayoutPrincipal } from "../../components/LayoutPrincipal";
 import { SeletorFoto } from "../../components/SeletorFoto";
@@ -35,6 +36,8 @@ type NavigationProps = NativeStackNavigationProp<RootStackParamList>;
 export default function TelaAlterarInfoUser() {
   const navigation = useNavigation<NavigationProps>();
   const { user, updateUser, authFetch } = useAuth();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
@@ -52,7 +55,7 @@ export default function TelaAlterarInfoUser() {
   const [loading, setLoading] = useState(false);
   const [modalSucessoVisible, setModalSucessoVisible] = useState(false);
 
-  const analiseSenha = avaliarForcaSenha(senha);
+  const analiseSenha = avaliarForcaSenha(senha, colors);
 
   // Carrega os dados do usuário
   useEffect(() => {
@@ -204,7 +207,7 @@ export default function TelaAlterarInfoUser() {
               <Ionicons
                 name="arrow-back"
                 size={22}
-                color={COLORS.textPrimary}
+                color={colors.textPrimary}
               />
             </TouchableOpacity>
             <View style={{ flex: 1 }}>
@@ -218,7 +221,7 @@ export default function TelaAlterarInfoUser() {
                 <Ionicons
                   name="menu-outline"
                   size={26}
-                  color={COLORS.textPrimary}
+                  color={colors.textPrimary}
                 />
               </TouchableOpacity>
             )}
@@ -247,7 +250,7 @@ export default function TelaAlterarInfoUser() {
           <TextInput
             style={[styles.input, erro && !nome.trim() && styles.inputError]}
             placeholder="Seu nome completo"
-            placeholderTextColor={COLORS.textSecondary}
+            placeholderTextColor={colors.textSecondary}
             value={nome}
             onChangeText={(text) => {
               setNome(text);
@@ -259,7 +262,7 @@ export default function TelaAlterarInfoUser() {
           <TextInput
             style={[styles.input, erro && !email.trim() && styles.inputError]}
             placeholder="seu@email.com"
-            placeholderTextColor={COLORS.textSecondary}
+            placeholderTextColor={colors.textSecondary}
             value={email}
             onChangeText={(text) => {
               setEmail(text);
@@ -283,7 +286,7 @@ export default function TelaAlterarInfoUser() {
                   styles.inputError,
               ]}
               placeholder="Deixe em branco para manter a senha atual"
-              placeholderTextColor={COLORS.textSecondary}
+              placeholderTextColor={colors.textSecondary}
               secureTextEntry={!mostrarSenha}
               value={senha}
               onChangeText={(text) => {
@@ -299,7 +302,7 @@ export default function TelaAlterarInfoUser() {
               <Ionicons
                 name={mostrarSenha ? "eye-off" : "eye"}
                 size={20}
-                color={COLORS.textSecondary}
+                color={colors.textSecondary}
               />
             </TouchableOpacity>
           </View>
@@ -326,7 +329,7 @@ export default function TelaAlterarInfoUser() {
                   style={[
                     styles.checklistItem,
                     {
-                      color: req.valido ? COLORS.primary : COLORS.textSecondary,
+                      color: req.valido ? colors.primary : colors.textSecondary,
                     },
                   ]}
                 >
@@ -340,7 +343,7 @@ export default function TelaAlterarInfoUser() {
           <TextInput
             style={[styles.input, erro && !telefone.trim() && styles.inputError]}
             placeholder="(55) 44 444332211"
-            placeholderTextColor={COLORS.textSecondary}
+            placeholderTextColor={colors.textSecondary}
             value={telefone}
             onChangeText={(text) => {
               setTelefone(formatarTelefoneDdi(text));
@@ -354,7 +357,7 @@ export default function TelaAlterarInfoUser() {
           <TextInput
             style={[styles.input, erro && !cpf.trim() && styles.inputError]}
             placeholder="000.000.000-00"
-            placeholderTextColor={COLORS.textSecondary}
+            placeholderTextColor={colors.textSecondary}
             value={cpf}
             onChangeText={(text) => {
               setCpf(text);
@@ -406,153 +409,155 @@ export default function TelaAlterarInfoUser() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: COLORS.bg,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    marginBottom: 20,
-  },
-  iconButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  titulo: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: COLORS.textPrimary,
-  },
-  subtitulo: {
-    fontSize: 13,
-    color: COLORS.textSecondary,
-    marginTop: 2,
-  },
-  card: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 16,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: COLORS.textPrimary,
-    marginBottom: 6,
-  },
-  optional: {
-    fontWeight: "400",
-    color: COLORS.textSecondary,
-    fontSize: 12,
-  },
-  input: {
-    width: "100%",
-    height: 48,
-    backgroundColor: COLORS.bg,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    fontSize: 15,
-    color: COLORS.textPrimary,
-  },
-  inputError: {
-    borderColor: COLORS.danger,
-    backgroundColor: COLORS.dangerLight,
-  },
-  passwordContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    position: "relative",
-  },
-  passwordInput: {
-    flex: 1,
-    paddingRight: 44,
-  },
-  eyeButton: {
-    position: "absolute",
-    right: 12,
-    top: 14,
-  },
-  feedbackContainer: {
-    marginTop: -6,
-    marginBottom: 14,
-    paddingHorizontal: 4,
-  },
-  barBackground: {
-    height: 6,
-    backgroundColor: COLORS.border,
-    borderRadius: 3,
-    overflow: "hidden",
-    marginBottom: 6,
-  },
-  barFill: {
-    height: "100%",
-    borderRadius: 3,
-  },
-  strengthLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    marginBottom: 4,
-  },
-  checklistItem: {
-    fontSize: 12,
-    marginBottom: 2,
-  },
-  erroBox: {
-    backgroundColor: COLORS.dangerLight,
-    borderRadius: 10,
-    padding: 10,
-    marginBottom: 12,
-  },
-  erro: {
-    color: COLORS.danger,
-    fontSize: 13,
-    fontWeight: "500",
-    textAlign: "center",
-  },
-  botaoSalvar: {
-    width: "100%",
-    backgroundColor: COLORS.primary,
-    borderRadius: 12,
-    paddingVertical: 14,
-    alignItems: "center",
-    marginTop: 4,
-    marginBottom: 10,
-  },
-  textoBotao: {
-    color: "#fff",
-    fontSize: 15,
-    fontWeight: "600",
-  },
-  botaoVoltar: {
-    width: "100%",
-    backgroundColor: COLORS.surface,
-    borderWidth: 1.5,
-    borderColor: COLORS.primary,
-    borderRadius: 12,
-    paddingVertical: 13,
-    alignItems: "center",
-  },
-  textoVoltar: {
-    color: COLORS.primary,
-    fontSize: 15,
-    fontWeight: "600",
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.bg,
+    },
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 14,
+      marginBottom: 20,
+    },
+    iconButton: {
+      width: 42,
+      height: 42,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    titulo: {
+      fontSize: 20,
+      fontWeight: "700",
+      color: colors.textPrimary,
+    },
+    subtitulo: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: 20,
+      borderWidth: 1,
+      borderColor: colors.border,
+      shadowColor: "#0F172A",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.04,
+      shadowRadius: 6,
+      elevation: 2,
+    },
+    label: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      marginBottom: 6,
+    },
+    optional: {
+      fontWeight: "400",
+      color: colors.textSecondary,
+      fontSize: 12,
+    },
+    input: {
+      width: "100%",
+      height: 48,
+      backgroundColor: colors.bg,
+      borderRadius: 10,
+      paddingHorizontal: 14,
+      marginBottom: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+      fontSize: 15,
+      color: colors.textPrimary,
+    },
+    inputError: {
+      borderColor: colors.danger,
+      backgroundColor: colors.dangerLight,
+    },
+    passwordContainer: {
+      flexDirection: "row",
+      alignItems: "center",
+      position: "relative",
+    },
+    passwordInput: {
+      flex: 1,
+      paddingRight: 44,
+    },
+    eyeButton: {
+      position: "absolute",
+      right: 12,
+      top: 14,
+    },
+    feedbackContainer: {
+      marginTop: -6,
+      marginBottom: 14,
+      paddingHorizontal: 4,
+    },
+    barBackground: {
+      height: 6,
+      backgroundColor: colors.border,
+      borderRadius: 3,
+      overflow: "hidden",
+      marginBottom: 6,
+    },
+    barFill: {
+      height: "100%",
+      borderRadius: 3,
+    },
+    strengthLabel: {
+      fontSize: 12,
+      fontWeight: "700",
+      marginBottom: 4,
+    },
+    checklistItem: {
+      fontSize: 12,
+      marginBottom: 2,
+    },
+    erroBox: {
+      backgroundColor: colors.dangerLight,
+      borderRadius: 10,
+      padding: 10,
+      marginBottom: 12,
+    },
+    erro: {
+      color: colors.danger,
+      fontSize: 13,
+      fontWeight: "500",
+      textAlign: "center",
+    },
+    botaoSalvar: {
+      width: "100%",
+      backgroundColor: colors.primary,
+      borderRadius: 12,
+      paddingVertical: 14,
+      alignItems: "center",
+      marginTop: 4,
+      marginBottom: 10,
+    },
+    textoBotao: {
+      color: "#FFFFFF",
+      fontSize: 15,
+      fontWeight: "600",
+    },
+    botaoVoltar: {
+      width: "100%",
+      backgroundColor: colors.surface,
+      borderWidth: 1.5,
+      borderColor: colors.primary,
+      borderRadius: 12,
+      paddingVertical: 13,
+      alignItems: "center",
+    },
+    textoVoltar: {
+      color: colors.primary,
+      fontSize: 15,
+      fontWeight: "600",
+    },
+  });
+}

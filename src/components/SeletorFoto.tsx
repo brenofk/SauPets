@@ -1,5 +1,5 @@
 // src/components/SeletorFoto.tsx
-import React from "react";
+import React, { useMemo } from "react";
 import {
   View,
   Text,
@@ -10,7 +10,8 @@ import {
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { Ionicons } from "@expo/vector-icons";
-import { COLORS } from "../estilos/cores";
+import { ThemeColors } from "../estilos/cores";
+import { useTheme } from "../contexts/ThemeContext";
 import { TAMANHO_MAX_IMAGEM_BYTES } from "../utils/validacoes";
 
 type SeletorFotoProps = {
@@ -30,6 +31,8 @@ export function SeletorFoto({
   onRemover,
   disabled = false,
 }: SeletorFotoProps): React.ReactElement {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [erroTamanho, setErroTamanho] = React.useState<string | null>(null);
 
   const handleEscolherFoto = async () => {
@@ -85,7 +88,7 @@ export function SeletorFoto({
             <Ionicons
               name={iconeVazio}
               size={28}
-              color={COLORS.textSecondary}
+              color={colors.textSecondary}
             />
           )}
         </TouchableOpacity>
@@ -101,7 +104,7 @@ export function SeletorFoto({
               <Ionicons
                 name="cloud-upload-outline"
                 size={18}
-                color={COLORS.primary}
+                color={colors.primary}
               />
               <Text style={styles.uploadBtnText}>
                 {imagemUri ? "Trocar foto" : "Adicionar foto"}
@@ -119,7 +122,7 @@ export function SeletorFoto({
                 <Ionicons
                   name="trash-outline"
                   size={18}
-                  color={COLORS.danger}
+                  color={colors.danger}
                 />
               </TouchableOpacity>
             ) : null}
@@ -135,78 +138,80 @@ export function SeletorFoto({
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    marginBottom: 14,
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: COLORS.textPrimary,
-    marginBottom: 8,
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-  },
-  previewBox: {
-    width: 72,
-    height: 72,
-    backgroundColor: COLORS.bg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "hidden",
-  },
-  previewImage: {
-    width: 72,
-    height: 72,
-  },
-  actionsCol: {
-    flex: 1,
-    gap: 6,
-  },
-  buttonsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  uploadBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: COLORS.primaryLight,
-    borderWidth: 1,
-    borderColor: COLORS.primary,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 10,
-  },
-  uploadBtnText: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: COLORS.primary,
-  },
-  removeBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: COLORS.dangerLight,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  disabledBtn: {
-    opacity: 0.6,
-  },
-  helperText: {
-    fontSize: 12,
-    color: COLORS.textSecondary,
-  },
-  errorText: {
-    fontSize: 12,
-    color: COLORS.danger,
-    fontWeight: "600",
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    container: {
+      marginBottom: 14,
+    },
+    label: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      marginBottom: 8,
+    },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 14,
+    },
+    previewBox: {
+      width: 72,
+      height: 72,
+      backgroundColor: colors.bg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: "center",
+      justifyContent: "center",
+      overflow: "hidden",
+    },
+    previewImage: {
+      width: 72,
+      height: 72,
+    },
+    actionsCol: {
+      flex: 1,
+      gap: 6,
+    },
+    buttonsRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+    },
+    uploadBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      backgroundColor: colors.primaryLight,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      paddingHorizontal: 14,
+      paddingVertical: 9,
+      borderRadius: 10,
+    },
+    uploadBtnText: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.primary,
+    },
+    removeBtn: {
+      width: 38,
+      height: 38,
+      borderRadius: 10,
+      backgroundColor: colors.dangerLight,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    disabledBtn: {
+      opacity: 0.6,
+    },
+    helperText: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    errorText: {
+      fontSize: 12,
+      color: colors.danger,
+      fontWeight: "600",
+    },
+  });
+}

@@ -18,8 +18,9 @@ import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RouteProp, useFocusEffect } from "@react-navigation/native";
 import { RootStackParamList } from "../../routes/AppRoutes";
 import { AuthContext } from "../../contexts/AuthContext";
+import { useTheme } from "../../contexts/ThemeContext";
 import { API_URL } from "../../config/config";
-import { COLORS } from "../../estilos/cores";
+import { ThemeColors } from "../../estilos/cores";
 import { SeletorData } from "../../components/SeletorData";
 import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
 import { LayoutPrincipal } from "../../components/LayoutPrincipal";
@@ -63,6 +64,8 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
   };
 
   const { user, authFetch } = useContext(AuthContext);
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [pets, setPets] = useState<PetItem[]>([]);
   const [selectedPetId, setSelectedPetId] = useState<string>("");
   const [vacina, setVacina] = useState("");
@@ -258,7 +261,7 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
                 <Ionicons
                   name="arrow-back"
                   size={22}
-                  color={COLORS.textPrimary}
+                  color={colors.textPrimary}
                 />
               </TouchableOpacity>
             )}
@@ -273,7 +276,7 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
                 <Ionicons
                   name="menu-outline"
                   size={26}
-                  color={COLORS.textPrimary}
+                  color={colors.textPrimary}
                 />
               </TouchableOpacity>
             )}
@@ -283,7 +286,7 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
         <View style={styles.card}>
           {carregandoPets ? (
             <View style={styles.loadingBox}>
-              <ActivityIndicator size="large" color={COLORS.primary} />
+              <ActivityIndicator size="large" color={colors.primary} />
               <Text style={styles.loadingText}>Carregando seus pets...</Text>
             </View>
           ) : (
@@ -311,7 +314,7 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
                       name={iconeEspecie(petSelecionado?.tipo)}
                       size={18}
                       color={
-                        petSelecionado ? COLORS.primary : COLORS.textSecondary
+                        petSelecionado ? colors.primary : colors.textSecondary
                       }
                     />
                   </View>
@@ -338,7 +341,7 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
                 <Ionicons
                   name="chevron-down"
                   size={20}
-                  color={COLORS.textSecondary}
+                  color={colors.textSecondary}
                 />
               </TouchableOpacity>
 
@@ -355,7 +358,7 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
                     <Ionicons
                       name="add-circle-outline"
                       size={16}
-                      color={COLORS.primary}
+                      color={colors.primary}
                     />
                     <Text style={styles.emptyPetsInlineBtnText}>
                       Cadastrar Pet
@@ -370,7 +373,7 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
               </Text>
               <TextInput
                 placeholder="Ex: Antirrábica"
-                placeholderTextColor={COLORS.textSecondary}
+                placeholderTextColor={colors.textSecondary}
                 style={[styles.input, erros.vacina && styles.inputError]}
                 value={vacina}
                 onChangeText={(text) => {
@@ -413,7 +416,7 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
                     <Ionicons
                       name="notifications-outline"
                       size={16}
-                      color={COLORS.primary}
+                      color={colors.primary}
                     />
                     <Text style={styles.lembreteTitle}>
                       Quando lembrar no celular?
@@ -461,7 +464,7 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
               </Text>
               <TextInput
                 placeholder="Ex: Dr. Carlos"
-                placeholderTextColor={COLORS.textSecondary}
+                placeholderTextColor={colors.textSecondary}
                 style={styles.input}
                 value={veterinario}
                 onChangeText={setVeterinario}
@@ -514,7 +517,7 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
                 <Ionicons
                   name="close"
                   size={20}
-                  color={COLORS.textSecondary}
+                  color={colors.textSecondary}
                 />
               </TouchableOpacity>
             </View>
@@ -524,11 +527,11 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
                 <Ionicons
                   name="search-outline"
                   size={18}
-                  color={COLORS.textSecondary}
+                  color={colors.textSecondary}
                 />
                 <TextInput
                   placeholder="Buscar pet pelo nome..."
-                  placeholderTextColor={COLORS.textSecondary}
+                  placeholderTextColor={colors.textSecondary}
                   value={buscaPet}
                   onChangeText={setBuscaPet}
                   style={styles.searchInput}
@@ -542,7 +545,7 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
                   <Ionicons
                     name="paw-outline"
                     size={26}
-                    color={COLORS.primary}
+                    color={colors.primary}
                   />
                 </View>
                 <Text style={styles.modalEmptyText}>
@@ -559,7 +562,7 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
                   <Ionicons
                     name="add-circle-outline"
                     size={18}
-                    color={COLORS.surface}
+                    color="#FFFFFF"
                   />
                   <Text style={styles.modalEmptyBtnText}>Cadastrar Pet</Text>
                 </TouchableOpacity>
@@ -594,7 +597,7 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
                           <Ionicons
                             name={iconeEspecie(pet.tipo)}
                             size={20}
-                            color={COLORS.primary}
+                            color={colors.primary}
                           />
                         </View>
                         <View style={styles.petOptionInfo}>
@@ -607,7 +610,7 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
                           <Ionicons
                             name="checkmark-circle"
                             size={22}
-                            color={COLORS.primary}
+                            color={colors.primary}
                           />
                         )}
                       </TouchableOpacity>
@@ -641,375 +644,379 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: COLORS.bg,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    marginBottom: 20,
-    width: "100%",
-  },
-  iconButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: COLORS.textPrimary,
-  },
-  headerSubtitle: {
-    fontSize: 13,
-    color: COLORS.textSecondary,
-    marginTop: 2,
-  },
-  card: {
-    width: "100%",
-    backgroundColor: COLORS.surface,
-    borderRadius: 16,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  loadingBox: {
-    paddingVertical: 32,
-    alignItems: "center",
-    gap: 10,
-  },
-  loadingText: {
-    color: COLORS.textSecondary,
-    fontSize: 14,
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: COLORS.textPrimary,
-    marginBottom: 8,
-  },
-  required: {
-    color: COLORS.danger,
-  },
-  optional: {
-    fontWeight: "400",
-    color: COLORS.textSecondary,
-    fontSize: 12,
-  },
-  petSelector: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: COLORS.bg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginBottom: 14,
-  },
-  petSelectorLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    flex: 1,
-    paddingRight: 8,
-  },
-  petSelectorBadge: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: COLORS.primaryLight,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  petSelectorBadgeNeutral: {
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  petSelectorTexts: {
-    flex: 1,
-  },
-  petSelectorText: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: COLORS.textPrimary,
-  },
-  petSelectorPlaceholder: {
-    fontWeight: "400",
-    color: COLORS.textSecondary,
-  },
-  petSelectorSub: {
-    fontSize: 12,
-    color: COLORS.textSecondary,
-    marginTop: 1,
-  },
-  emptyPetsInline: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-    backgroundColor: COLORS.primaryLight,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginTop: -6,
-    marginBottom: 14,
-  },
-  emptyPetsInlineText: {
-    flex: 1,
-    fontSize: 13,
-    color: COLORS.textPrimary,
-  },
-  emptyPetsInlineBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: COLORS.surface,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: COLORS.primary,
-  },
-  emptyPetsInlineBtnText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: COLORS.primary,
-  },
-  lembreteBox: {
-    backgroundColor: COLORS.bg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 14,
-  },
-  lembreteHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginBottom: 10,
-  },
-  lembreteTitle: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: COLORS.textPrimary,
-  },
-  lembreteChipsRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    marginBottom: 8,
-  },
-  lembreteChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.surface,
-  },
-  lembreteChipAtivo: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.primaryLight,
-  },
-  lembreteChipText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: COLORS.textSecondary,
-  },
-  lembreteChipTextAtivo: {
-    color: COLORS.primary,
-  },
-  lembreteHint: {
-    fontSize: 12,
-    color: COLORS.textSecondary,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(15, 23, 42, 0.45)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 20,
-  },
-  modalCard: {
-    width: "100%",
-    maxWidth: 420,
-    backgroundColor: COLORS.surface,
-    borderRadius: 16,
-    padding: 18,
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.16,
-    shadowRadius: 20,
-    elevation: 10,
-  },
-  modalHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 14,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: COLORS.textPrimary,
-  },
-  modalCloseBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: COLORS.bg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  searchBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: COLORS.bg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    marginBottom: 12,
-  },
-  searchInput: {
-    flex: 1,
-    paddingVertical: 9,
-    fontSize: 14,
-    color: COLORS.textPrimary,
-  },
-  modalList: {
-    maxHeight: 320,
-  },
-  petOption: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.bg,
-    marginBottom: 8,
-  },
-  petOptionSelected: {
-    backgroundColor: COLORS.primaryLight,
-    borderColor: COLORS.primary,
-  },
-  petOptionIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: COLORS.primaryLight,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  petOptionInfo: {
-    flex: 1,
-  },
-  petOptionName: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: COLORS.textPrimary,
-  },
-  petOptionType: {
-    fontSize: 12,
-    color: COLORS.textSecondary,
-    marginTop: 1,
-  },
-  noResultsText: {
-    textAlign: "center",
-    color: COLORS.textSecondary,
-    fontSize: 14,
-    paddingVertical: 20,
-  },
-  modalEmptyBox: {
-    alignItems: "center",
-    paddingVertical: 20,
-    gap: 12,
-  },
-  modalEmptyBadge: {
-    width: 54,
-    height: 54,
-    borderRadius: 16,
-    backgroundColor: COLORS.primaryLight,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  modalEmptyText: {
-    fontSize: 14,
-    color: COLORS.textSecondary,
-    textAlign: "center",
-  },
-  modalEmptyBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: COLORS.primary,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
-    borderRadius: 10,
-  },
-  modalEmptyBtnText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: COLORS.surface,
-  },
-  input: {
-    width: "100%",
-    backgroundColor: COLORS.bg,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    fontSize: 15,
-    color: COLORS.textPrimary,
-    marginBottom: 14,
-  },
-  inputError: {
-    borderColor: COLORS.danger,
-    backgroundColor: COLORS.dangerLight,
-  },
-  erroTexto: {
-    color: COLORS.danger,
-    fontSize: 12,
-    marginTop: -8,
-    marginBottom: 12,
-    fontWeight: "500",
-  },
-  primaryButton: {
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: COLORS.primary,
-    paddingVertical: 14,
-    borderRadius: 12,
-    marginTop: 6,
-  },
-  primaryButtonText: {
-    color: "#FFF",
-    fontWeight: "600",
-    fontSize: 15,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.bg,
+    },
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 14,
+      marginBottom: 20,
+      width: "100%",
+    },
+    iconButton: {
+      width: 42,
+      height: 42,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    headerTitle: {
+      fontSize: 20,
+      fontWeight: "700",
+      color: colors.textPrimary,
+    },
+    headerSubtitle: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+    card: {
+      width: "100%",
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: 20,
+      borderWidth: 1,
+      borderColor: colors.border,
+      shadowColor: "#0F172A",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.04,
+      shadowRadius: 6,
+      elevation: 2,
+    },
+    loadingBox: {
+      paddingVertical: 32,
+      alignItems: "center",
+      gap: 10,
+    },
+    loadingText: {
+      color: colors.textSecondary,
+      fontSize: 14,
+    },
+    label: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      marginBottom: 8,
+    },
+    required: {
+      color: colors.danger,
+    },
+    optional: {
+      fontWeight: "400",
+      color: colors.textSecondary,
+      fontSize: 12,
+    },
+    petSelector: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      backgroundColor: colors.bg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      marginBottom: 14,
+    },
+    petSelectorLeft: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      flex: 1,
+      paddingRight: 8,
+    },
+    petSelectorBadge: {
+      width: 34,
+      height: 34,
+      borderRadius: 10,
+      backgroundColor: colors.primaryLight,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    petSelectorBadgeNeutral: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    petSelectorTexts: {
+      flex: 1,
+    },
+    petSelectorText: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    petSelectorPlaceholder: {
+      fontWeight: "400",
+      color: colors.textSecondary,
+    },
+    petSelectorSub: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginTop: 1,
+    },
+    emptyPetsInline: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 10,
+      backgroundColor: colors.primaryLight,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      marginTop: -6,
+      marginBottom: 14,
+    },
+    emptyPetsInlineText: {
+      flex: 1,
+      fontSize: 13,
+      color: colors.textPrimary,
+    },
+    emptyPetsInlineBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      backgroundColor: colors.surface,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: colors.primary,
+    },
+    emptyPetsInlineBtnText: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    lembreteBox: {
+      backgroundColor: colors.bg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      padding: 12,
+      marginBottom: 14,
+    },
+    lembreteHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      marginBottom: 10,
+    },
+    lembreteTitle: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    lembreteChipsRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+      marginBottom: 8,
+    },
+    lembreteChip: {
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    lembreteChipAtivo: {
+      borderColor: colors.primary,
+      backgroundColor: colors.primaryLight,
+    },
+    lembreteChipText: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: colors.textSecondary,
+    },
+    lembreteChipTextAtivo: {
+      color: colors.primary,
+    },
+    lembreteHint: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: "rgba(15, 23, 42, 0.45)",
+      justifyContent: "center",
+      alignItems: "center",
+      padding: 20,
+    },
+    modalCard: {
+      width: "100%",
+      maxWidth: 420,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 16,
+      padding: 18,
+      shadowColor: "#0F172A",
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: 0.16,
+      shadowRadius: 20,
+      elevation: 10,
+    },
+    modalHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginBottom: 14,
+    },
+    modalTitle: {
+      fontSize: 18,
+      fontWeight: "700",
+      color: colors.textPrimary,
+    },
+    modalCloseBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: colors.bg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    searchBox: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      backgroundColor: colors.bg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      marginBottom: 12,
+    },
+    searchInput: {
+      flex: 1,
+      paddingVertical: 9,
+      fontSize: 14,
+      color: colors.textPrimary,
+    },
+    modalList: {
+      maxHeight: 320,
+    },
+    petOption: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      padding: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.bg,
+      marginBottom: 8,
+    },
+    petOptionSelected: {
+      backgroundColor: colors.primaryLight,
+      borderColor: colors.primary,
+    },
+    petOptionIcon: {
+      width: 38,
+      height: 38,
+      borderRadius: 10,
+      backgroundColor: colors.primaryLight,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    petOptionInfo: {
+      flex: 1,
+    },
+    petOptionName: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    petOptionType: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginTop: 1,
+    },
+    noResultsText: {
+      textAlign: "center",
+      color: colors.textSecondary,
+      fontSize: 14,
+      paddingVertical: 20,
+    },
+    modalEmptyBox: {
+      alignItems: "center",
+      paddingVertical: 20,
+      gap: 12,
+    },
+    modalEmptyBadge: {
+      width: 54,
+      height: 54,
+      borderRadius: 16,
+      backgroundColor: colors.primaryLight,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    modalEmptyText: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      textAlign: "center",
+    },
+    modalEmptyBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      backgroundColor: colors.primary,
+      paddingHorizontal: 16,
+      paddingVertical: 11,
+      borderRadius: 10,
+    },
+    modalEmptyBtnText: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: "#FFFFFF",
+    },
+    input: {
+      width: "100%",
+      backgroundColor: colors.bg,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      fontSize: 15,
+      color: colors.textPrimary,
+      marginBottom: 14,
+    },
+    inputError: {
+      borderColor: colors.danger,
+      backgroundColor: colors.dangerLight,
+    },
+    erroTexto: {
+      color: colors.danger,
+      fontSize: 12,
+      marginTop: -8,
+      marginBottom: 12,
+      fontWeight: "500",
+    },
+    primaryButton: {
+      flexDirection: "row",
+      justifyContent: "center",
+      alignItems: "center",
+      gap: 8,
+      backgroundColor: colors.primary,
+      paddingVertical: 14,
+      borderRadius: 12,
+      marginTop: 6,
+    },
+    primaryButtonText: {
+      color: "#FFFFFF",
+      fontWeight: "600",
+      fontSize: 15,
+    },
+  });
+}

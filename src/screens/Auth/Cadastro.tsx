@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   View,
   Text,
@@ -12,7 +12,8 @@ import {
 } from "react-native";
 import { Ionicons, Feather } from "@expo/vector-icons";
 import { API_URL } from "../../config/config";
-import { COLORS } from "../../estilos/cores";
+import { ThemeColors } from "../../estilos/cores";
+import { useTheme } from "../../contexts/ThemeContext";
 import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
 import { formatarTelefoneDdi } from "../../utils/formatadores";
 import {
@@ -23,6 +24,8 @@ import {
 } from "../../utils/validacoes";
 
 export default function Cadastro({ navigation }: any) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [nome, setNome] = useState("");
   const [cpf, setCpf] = useState("");
   const [email, setEmail] = useState("");
@@ -48,7 +51,7 @@ export default function Cadastro({ navigation }: any) {
     mensagem: "",
   });
 
-  const analiseSenha = avaliarForcaSenha(senha);
+  const analiseSenha = avaliarForcaSenha(senha, colors);
 
   const handleCadastro = async () => {
     setErro(false);
@@ -145,8 +148,8 @@ export default function Cadastro({ navigation }: any) {
     if (temErroEspecifico || (erro && !campo.trim())) {
       return {
         ...styles.input,
-        borderColor: COLORS.danger,
-        backgroundColor: COLORS.dangerLight,
+        borderColor: colors.danger,
+        backgroundColor: colors.dangerLight,
       };
     }
     return styles.input;
@@ -163,7 +166,7 @@ export default function Cadastro({ navigation }: any) {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.logoContainer}>
-          <Feather name="heart" size={50} color={COLORS.primary} />
+          <Feather name="heart" size={50} color={colors.primary} />
           <Text style={styles.appName}>SauPet</Text>
           <Text style={styles.brandSubtitle}>
             Cuidado veterinário na palma da sua mão
@@ -178,7 +181,7 @@ export default function Cadastro({ navigation }: any) {
           <TextInput
             style={estiloInput(nome)}
             placeholder="Seu nome completo"
-            placeholderTextColor={COLORS.textSecondary}
+            placeholderTextColor={colors.textSecondary}
             value={nome}
             onChangeText={setNome}
           />
@@ -187,7 +190,7 @@ export default function Cadastro({ navigation }: any) {
           <TextInput
             style={estiloInput(cpf)}
             placeholder="000.000.000-00"
-            placeholderTextColor={COLORS.textSecondary}
+            placeholderTextColor={colors.textSecondary}
             value={cpf}
             onChangeText={setCpf}
             keyboardType="numeric"
@@ -197,7 +200,7 @@ export default function Cadastro({ navigation }: any) {
           <TextInput
             style={estiloInput(email, Boolean(erroEmail))}
             placeholder="seu@email.com"
-            placeholderTextColor={COLORS.textSecondary}
+            placeholderTextColor={colors.textSecondary}
             value={email}
             onChangeText={(texto) => {
               setEmail(texto);
@@ -212,7 +215,7 @@ export default function Cadastro({ navigation }: any) {
           <TextInput
             style={estiloInput(telefone)}
             placeholder="(55) 44 444332211"
-            placeholderTextColor={COLORS.textSecondary}
+            placeholderTextColor={colors.textSecondary}
             value={telefone}
             onChangeText={(texto) => setTelefone(formatarTelefoneDdi(texto))}
             keyboardType="numeric"
@@ -224,7 +227,7 @@ export default function Cadastro({ navigation }: any) {
             <TextInput
               style={[estiloInput(senha), styles.passwordInput]}
               placeholder="Crie uma senha (mín. 12 caracteres)"
-              placeholderTextColor={COLORS.textSecondary}
+              placeholderTextColor={colors.textSecondary}
               secureTextEntry={!mostrarSenha}
               value={senha}
               onChangeText={setSenha}
@@ -236,7 +239,7 @@ export default function Cadastro({ navigation }: any) {
               <Ionicons
                 name={mostrarSenha ? "eye-off" : "eye"}
                 size={20}
-                color={COLORS.primary}
+                color={colors.primary}
               />
             </TouchableOpacity>
           </View>
@@ -259,7 +262,7 @@ export default function Cadastro({ navigation }: any) {
                   key={index}
                   style={[
                     styles.checklistItem,
-                    { color: req.valido ? COLORS.primary : COLORS.textSecondary },
+                    { color: req.valido ? colors.primary : colors.textSecondary },
                   ]}
                 >
                   {req.valido ? "✓" : "•"} {req.texto}
@@ -273,7 +276,7 @@ export default function Cadastro({ navigation }: any) {
             <TextInput
               style={[estiloInput(confirmarSenha), styles.passwordInput]}
               placeholder="Confirme sua senha"
-              placeholderTextColor={COLORS.textSecondary}
+              placeholderTextColor={colors.textSecondary}
               secureTextEntry={!mostrarConfirmarSenha}
               value={confirmarSenha}
               onChangeText={setConfirmarSenha}
@@ -285,7 +288,7 @@ export default function Cadastro({ navigation }: any) {
               <Ionicons
                 name={mostrarConfirmarSenha ? "eye-off" : "eye"}
                 size={20}
-                color={COLORS.primary}
+                color={colors.primary}
               />
             </TouchableOpacity>
           </View>
@@ -294,7 +297,7 @@ export default function Cadastro({ navigation }: any) {
 
           <TouchableOpacity style={styles.button} onPress={handleCadastro} disabled={loading}>
             {loading ? (
-              <ActivityIndicator color={COLORS.surface} />
+              <ActivityIndicator color="#FFFFFF" />
             ) : (
               <Text style={styles.buttonText}>Criar Conta</Text>
             )}
@@ -326,149 +329,151 @@ export default function Cadastro({ navigation }: any) {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: COLORS.bg,
-  },
-  scrollContainer: {
-    flexGrow: 1,
-    justifyContent: "center",
-    padding: 20,
-    paddingVertical: 32,
-  },
-  logoContainer: {
-    alignItems: "center",
-    marginBottom: 24,
-  },
-  appName: {
-    fontSize: 26,
-    fontWeight: "700",
-    color: COLORS.textPrimary,
-    marginTop: 8,
-  },
-  brandSubtitle: {
-    fontSize: 14,
-    color: COLORS.textSecondary,
-    textAlign: "center",
-    marginTop: 2,
-  },
-  card: {
-    width: "100%",
-    maxWidth: 460,
-    alignSelf: "center",
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 16,
-    padding: 22,
-    shadowColor: "#0F172A",
-    shadowOpacity: 0.05,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: "700",
-    textAlign: "center",
-    color: COLORS.textPrimary,
-    marginBottom: 4,
-  },
-  subtitle: {
-    fontSize: 14,
-    textAlign: "center",
-    marginBottom: 18,
-    color: COLORS.textSecondary,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: COLORS.textPrimary,
-    marginBottom: 6,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    marginBottom: 12,
-    backgroundColor: COLORS.bg,
-    fontSize: 14,
-    color: COLORS.textPrimary,
-  },
-  passwordContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    position: "relative",
-  },
-  passwordInput: {
-    flex: 1,
-    paddingRight: 45,
-  },
-  eyeButton: {
-    position: "absolute",
-    right: 12,
-    top: 12,
-  },
-  feedbackContainer: {
-    marginBottom: 12,
-    paddingHorizontal: 4,
-  },
-  barBackground: {
-    height: 6,
-    backgroundColor: COLORS.border,
-    borderRadius: 3,
-    overflow: "hidden",
-    marginBottom: 6,
-  },
-  barFill: {
-    height: "100%",
-    borderRadius: 3,
-  },
-  strengthLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    marginBottom: 4,
-  },
-  checklistItem: {
-    fontSize: 12,
-    marginBottom: 2,
-  },
-  button: {
-    backgroundColor: COLORS.primary,
-    paddingVertical: 13,
-    borderRadius: 12,
-    alignItems: "center",
-    marginTop: 6,
-    marginBottom: 16,
-  },
-  buttonText: {
-    color: COLORS.surface,
-    fontSize: 16,
-    fontWeight: "600",
-  },
-  erro: {
-    color: COLORS.danger,
-    fontSize: 13,
-    marginBottom: 10,
-    textAlign: "center",
-  },
-  fieldError: {
-    color: COLORS.danger,
-    fontSize: 12,
-    fontWeight: "500",
-    marginTop: -8,
-    marginBottom: 10,
-  },
-  loginText: {
-    textAlign: "center",
-    fontSize: 14,
-    color: COLORS.textSecondary,
-  },
-  loginLink: {
-    color: COLORS.primary,
-    fontWeight: "600",
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.bg,
+    },
+    scrollContainer: {
+      flexGrow: 1,
+      justifyContent: "center",
+      padding: 20,
+      paddingVertical: 32,
+    },
+    logoContainer: {
+      alignItems: "center",
+      marginBottom: 24,
+    },
+    appName: {
+      fontSize: 26,
+      fontWeight: "700",
+      color: colors.textPrimary,
+      marginTop: 8,
+    },
+    brandSubtitle: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      textAlign: "center",
+      marginTop: 2,
+    },
+    card: {
+      width: "100%",
+      maxWidth: 460,
+      alignSelf: "center",
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 16,
+      padding: 22,
+      shadowColor: "#0F172A",
+      shadowOpacity: 0.05,
+      shadowOffset: { width: 0, height: 2 },
+      shadowRadius: 8,
+      elevation: 3,
+    },
+    title: {
+      fontSize: 20,
+      fontWeight: "700",
+      textAlign: "center",
+      color: colors.textPrimary,
+      marginBottom: 4,
+    },
+    subtitle: {
+      fontSize: 14,
+      textAlign: "center",
+      marginBottom: 18,
+      color: colors.textSecondary,
+    },
+    label: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      marginBottom: 6,
+    },
+    input: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 11,
+      marginBottom: 12,
+      backgroundColor: colors.bg,
+      fontSize: 14,
+      color: colors.textPrimary,
+    },
+    passwordContainer: {
+      flexDirection: "row",
+      alignItems: "center",
+      position: "relative",
+    },
+    passwordInput: {
+      flex: 1,
+      paddingRight: 45,
+    },
+    eyeButton: {
+      position: "absolute",
+      right: 12,
+      top: 12,
+    },
+    feedbackContainer: {
+      marginBottom: 12,
+      paddingHorizontal: 4,
+    },
+    barBackground: {
+      height: 6,
+      backgroundColor: colors.border,
+      borderRadius: 3,
+      overflow: "hidden",
+      marginBottom: 6,
+    },
+    barFill: {
+      height: "100%",
+      borderRadius: 3,
+    },
+    strengthLabel: {
+      fontSize: 12,
+      fontWeight: "700",
+      marginBottom: 4,
+    },
+    checklistItem: {
+      fontSize: 12,
+      marginBottom: 2,
+    },
+    button: {
+      backgroundColor: colors.primary,
+      paddingVertical: 13,
+      borderRadius: 12,
+      alignItems: "center",
+      marginTop: 6,
+      marginBottom: 16,
+    },
+    buttonText: {
+      color: "#FFFFFF",
+      fontSize: 16,
+      fontWeight: "600",
+    },
+    erro: {
+      color: colors.danger,
+      fontSize: 13,
+      marginBottom: 10,
+      textAlign: "center",
+    },
+    fieldError: {
+      color: colors.danger,
+      fontSize: 12,
+      fontWeight: "500",
+      marginTop: -8,
+      marginBottom: 10,
+    },
+    loginText: {
+      textAlign: "center",
+      fontSize: 14,
+      color: colors.textSecondary,
+    },
+    loginLink: {
+      color: colors.primary,
+      fontWeight: "600",
+    },
+  });
+}

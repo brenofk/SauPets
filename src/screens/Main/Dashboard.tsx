@@ -1,5 +1,5 @@
 // src/screens/Main/Dashboard.tsx
-import React, { useState, useContext, useCallback } from "react";
+import React, { useState, useContext, useCallback, useMemo } from "react";
 import * as ImagePicker from "expo-image-picker";
 import { SeletorData } from "../../components/SeletorData";
 import { MenuLateral } from "../../components/MenuLateral";
@@ -30,9 +30,10 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { AuthContext } from "../../contexts/AuthContext";
+import { useTheme } from "../../contexts/ThemeContext";
 import { API_URL } from "../../config/config";
 import { useFocusEffect } from "@react-navigation/native";
-import { COLORS } from "../../estilos/cores";
+import { ThemeColors } from "../../estilos/cores";
 
 type Pet = {
   id: string;
@@ -72,6 +73,8 @@ type Props = {
 
 export default function Dashboard({ navigation, route }: Props) {
   const { user, signOut, authFetch } = useContext(AuthContext);
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const { width } = useWindowDimensions();
   const isTabletOrDesktop = width >= 768;
   const isDesktop = width >= 1024;
@@ -580,7 +583,7 @@ export default function Dashboard({ navigation, route }: Props) {
                 resizeMode="cover"
               />
             ) : (
-              <Ionicons name="person" size={24} color={COLORS.primary} />
+              <Ionicons name="person" size={24} color={colors.primary} />
             )}
           </View>
           <View style={styles.headerTextGroup}>
@@ -595,7 +598,7 @@ export default function Dashboard({ navigation, route }: Props) {
               <Ionicons
                 name="menu-outline"
                 size={26}
-                color={COLORS.textPrimary}
+                color={colors.textPrimary}
               />
             </TouchableOpacity>
           )}
@@ -604,7 +607,7 @@ export default function Dashboard({ navigation, route }: Props) {
         {/* Estatísticas (Grid 2x2 no mobile, 4 colunas no tablet/desktop) */}
         {loadingStats ? (
           <View style={styles.loadingBox}>
-            <ActivityIndicator size="large" color={COLORS.primary} />
+            <ActivityIndicator size="large" color={colors.primary} />
           </View>
         ) : (
           <View style={styles.statsGrid}>
@@ -612,10 +615,10 @@ export default function Dashboard({ navigation, route }: Props) {
               <View
                 style={[
                   styles.statIconBox,
-                  { backgroundColor: COLORS.primaryLight },
+                  { backgroundColor: colors.primaryLight },
                 ]}
               >
-                <Ionicons name="paw-outline" size={20} color={COLORS.primary} />
+                <Ionicons name="paw-outline" size={20} color={colors.primary} />
               </View>
               <Text style={styles.statValue}>{stats.totalPets}</Text>
               <Text style={styles.statLabel}>Meus Pets</Text>
@@ -625,10 +628,10 @@ export default function Dashboard({ navigation, route }: Props) {
               <View
                 style={[
                   styles.statIconBox,
-                  { backgroundColor: COLORS.infoLight },
+                  { backgroundColor: colors.infoLight },
                 ]}
               >
-                <Ionicons name="medkit-outline" size={20} color={COLORS.info} />
+                <Ionicons name="medkit-outline" size={20} color={colors.info} />
               </View>
               <Text style={styles.statValue}>{stats.totalVaccines}</Text>
               <Text style={styles.statLabel}>Vacinas</Text>
@@ -638,13 +641,13 @@ export default function Dashboard({ navigation, route }: Props) {
               <View
                 style={[
                   styles.statIconBox,
-                  { backgroundColor: COLORS.warningLight },
+                  { backgroundColor: colors.warningLight },
                 ]}
               >
                 <Ionicons
                   name="calendar-outline"
                   size={20}
-                  color={COLORS.warning}
+                  color={colors.warning}
                 />
               </View>
               <Text style={styles.statValue}>{stats.upcomingVaccines}</Text>
@@ -655,13 +658,13 @@ export default function Dashboard({ navigation, route }: Props) {
               <View
                 style={[
                   styles.statIconBox,
-                  { backgroundColor: COLORS.dangerLight },
+                  { backgroundColor: colors.dangerLight },
                 ]}
               >
                 <Ionicons
                   name="alert-circle-outline"
                   size={20}
-                  color={COLORS.danger}
+                  color={colors.danger}
                 />
               </View>
               <Text style={styles.statValue}>{stats.overdueVaccines}</Text>
@@ -676,7 +679,7 @@ export default function Dashboard({ navigation, route }: Props) {
             style={styles.primaryActionButton}
             onPress={() => navigation.navigate("TelaCadastroPet")}
           >
-            <Ionicons name="add" size={20} color="#FFF" />
+            <Ionicons name="add" size={20} color="#FFFFFF" />
             <Text style={styles.primaryActionText}>Adicionar Pet</Text>
           </TouchableOpacity>
 
@@ -684,7 +687,7 @@ export default function Dashboard({ navigation, route }: Props) {
             style={styles.secondaryActionButton}
             onPress={() => navigation.navigate("TelaCadastroVacinas")}
           >
-            <Ionicons name="add" size={20} color={COLORS.primary} />
+            <Ionicons name="add" size={20} color={colors.primary} />
             <Text style={styles.secondaryActionText}>Adicionar Vacina</Text>
           </TouchableOpacity>
         </View>
@@ -694,7 +697,7 @@ export default function Dashboard({ navigation, route }: Props) {
         {loadingPets ? (
           <ActivityIndicator
             size="large"
-            color={COLORS.primary}
+            color={colors.primary}
             style={{ marginVertical: 16 }}
           />
         ) : recentPets.length === 0 ? (
@@ -702,7 +705,7 @@ export default function Dashboard({ navigation, route }: Props) {
             <Ionicons
               name="paw-outline"
               size={28}
-              color={COLORS.textSecondary}
+              color={colors.textSecondary}
             />
             <Text style={styles.emptyCardText}>
               Nenhum pet cadastrado ainda.
@@ -726,7 +729,7 @@ export default function Dashboard({ navigation, route }: Props) {
                     <Ionicons
                       name="paw-outline"
                       size={20}
-                      color={COLORS.primary}
+                      color={colors.primary}
                     />
                   </View>
                 )}
@@ -747,7 +750,7 @@ export default function Dashboard({ navigation, route }: Props) {
                   <Ionicons
                     name="pencil-outline"
                     size={18}
-                    color={COLORS.primary}
+                    color={colors.primary}
                   />
                 </TouchableOpacity>
 
@@ -758,7 +761,7 @@ export default function Dashboard({ navigation, route }: Props) {
                   <Ionicons
                     name="trash-outline"
                     size={18}
-                    color={COLORS.danger}
+                    color={colors.danger}
                   />
                 </TouchableOpacity>
               </View>
@@ -775,7 +778,7 @@ export default function Dashboard({ navigation, route }: Props) {
             <Ionicons
               name="medkit-outline"
               size={28}
-              color={COLORS.textSecondary}
+              color={colors.textSecondary}
             />
             <Text style={styles.emptyCardText}>
               Nenhuma vacina registrada ainda.
@@ -808,7 +811,7 @@ export default function Dashboard({ navigation, route }: Props) {
                   <Ionicons
                     name="pencil-outline"
                     size={18}
-                    color={COLORS.primary}
+                    color={colors.primary}
                   />
                 </TouchableOpacity>
 
@@ -819,7 +822,7 @@ export default function Dashboard({ navigation, route }: Props) {
                   <Ionicons
                     name="trash-outline"
                     size={18}
-                    color={COLORS.danger}
+                    color={colors.danger}
                   />
                 </TouchableOpacity>
               </View>
@@ -879,7 +882,7 @@ export default function Dashboard({ navigation, route }: Props) {
           >
             <View style={styles.sobreHeader}>
               <View style={styles.sobreBadge}>
-                <Ionicons name="paw" size={26} color={COLORS.primary} />
+                <Ionicons name="paw" size={26} color={colors.primary} />
               </View>
               <Text style={styles.sobreTitle}>SauPet</Text>
               <View style={styles.sobreVersionBadge}>
@@ -897,7 +900,7 @@ export default function Dashboard({ navigation, route }: Props) {
               <Ionicons
                 name="heart-outline"
                 size={16}
-                color={COLORS.primary}
+                color={colors.primary}
               />
               <Text style={styles.sobreCreditsText}>
                 Desenvolvido para a comunidade SauPet • Projeto Educacional
@@ -942,7 +945,7 @@ export default function Dashboard({ navigation, route }: Props) {
                   <Ionicons
                     name="paw-outline"
                     size={22}
-                    color={COLORS.primary}
+                    color={colors.primary}
                   />
                 </View>
                 <View style={{ flex: 1 }}>
@@ -961,7 +964,7 @@ export default function Dashboard({ navigation, route }: Props) {
                 <Ionicons
                   name="close"
                   size={20}
-                  color={COLORS.textSecondary}
+                  color={colors.textSecondary}
                 />
               </TouchableOpacity>
             </View>
@@ -972,7 +975,7 @@ export default function Dashboard({ navigation, route }: Props) {
             <Text style={styles.petFieldLabel}>Nome do pet</Text>
             <TextInput
               placeholder="Ex: Rex"
-              placeholderTextColor={COLORS.textSecondary}
+              placeholderTextColor={colors.textSecondary}
               value={editedNome}
               onChangeText={(texto) => {
                 setEditedNome(texto);
@@ -1016,7 +1019,7 @@ export default function Dashboard({ navigation, route }: Props) {
                       name={item.icon}
                       size={18}
                       color={
-                        selecionado ? COLORS.primary : COLORS.textSecondary
+                        selecionado ? colors.primary : colors.textSecondary
                       }
                     />
                     <Text
@@ -1054,7 +1057,7 @@ export default function Dashboard({ navigation, route }: Props) {
                       name={item.icon}
                       size={18}
                       color={
-                        selecionado ? COLORS.primary : COLORS.textSecondary
+                        selecionado ? colors.primary : colors.textSecondary
                       }
                     />
                     <Text
@@ -1088,7 +1091,7 @@ export default function Dashboard({ navigation, route }: Props) {
             >
               <TextInput
                 placeholder="Ex: 4,5"
-                placeholderTextColor={COLORS.textSecondary}
+                placeholderTextColor={colors.textSecondary}
                 keyboardType="decimal-pad"
                 value={editedPeso}
                 onChangeText={(texto) => {
@@ -1154,13 +1157,13 @@ export default function Dashboard({ navigation, route }: Props) {
                 disabled={salvandoPet}
               >
                 {salvandoPet ? (
-                  <ActivityIndicator size="small" color={COLORS.surface} />
+                  <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
                   <>
                     <Ionicons
                       name="checkmark"
                       size={18}
-                      color={COLORS.surface}
+                      color="#FFFFFF"
                     />
                     <Text style={styles.petSaveText}>Salvar</Text>
                   </>
@@ -1185,6 +1188,7 @@ export default function Dashboard({ navigation, route }: Props) {
 
             <TextInput
               placeholder="Nome da Vacina"
+              placeholderTextColor={colors.textSecondary}
               value={editedNomeVacina}
               onChangeText={(texto) => {
                 setEditedNomeVacina(texto);
@@ -1227,6 +1231,7 @@ export default function Dashboard({ navigation, route }: Props) {
 
             <TextInput
               placeholder="Veterinário"
+              placeholderTextColor={colors.textSecondary}
               value={editedVeterinario}
               onChangeText={setEditedVeterinario}
               style={styles.input}
@@ -1258,10 +1263,11 @@ export default function Dashboard({ navigation, route }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: COLORS.bg,
+    backgroundColor: colors.bg,
   },
   screenDesktop: {
     flexDirection: "row",
@@ -1286,11 +1292,11 @@ const styles = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: 23,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: colors.primaryLight,
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border,
     overflow: "hidden",
   },
   avatarImage: {
@@ -1304,20 +1310,20 @@ const styles = StyleSheet.create({
   },
   greetingLabel: {
     fontSize: 12,
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
   },
   headerText: {
     fontSize: 18,
     fontWeight: "700",
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
   },
   menuButton: {
     width: 42,
     height: 42,
     borderRadius: 12,
-    backgroundColor: COLORS.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -1333,12 +1339,12 @@ const styles = StyleSheet.create({
   },
   statCard: {
     width: "48%",
-    backgroundColor: COLORS.surface,
+    backgroundColor: colors.surface,
     borderRadius: 14,
     padding: 16,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border,
     shadowColor: "#0F172A",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
@@ -1359,11 +1365,11 @@ const styles = StyleSheet.create({
   statValue: {
     fontSize: 22,
     fontWeight: "700",
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
   },
   statLabel: {
     fontSize: 13,
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
     marginTop: 2,
   },
   actions: {
@@ -1377,12 +1383,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     gap: 6,
-    backgroundColor: COLORS.primary,
+    backgroundColor: colors.primary,
     paddingVertical: 13,
     borderRadius: 12,
   },
   primaryActionText: {
-    color: "#FFF",
+    color: "#FFFFFF",
     fontWeight: "600",
     fontSize: 14,
   },
@@ -1392,14 +1398,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     gap: 6,
-    backgroundColor: COLORS.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1.5,
-    borderColor: COLORS.primary,
+    borderColor: colors.primary,
     paddingVertical: 13,
     borderRadius: 12,
   },
   secondaryActionText: {
-    color: COLORS.primary,
+    color: colors.primary,
     fontWeight: "600",
     fontSize: 14,
   },
@@ -1407,15 +1413,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: colors.primaryLight,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border,
     padding: 12,
     borderRadius: 12,
     marginBottom: 16,
   },
   successBannerText: {
-    color: COLORS.primary,
+    color: colors.primary,
     fontWeight: "600",
     fontSize: 13,
     flex: 1,
@@ -1423,30 +1429,30 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 16,
     fontWeight: "700",
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
     marginBottom: 10,
   },
   emptyCard: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: colors.surface,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border,
     paddingVertical: 24,
     paddingHorizontal: 16,
     alignItems: "center",
     gap: 8,
   },
   emptyCardText: {
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
     fontSize: 14,
   },
   itemCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: COLORS.surface,
+    backgroundColor: colors.surface,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border,
     padding: 14,
     marginBottom: 10,
   },
@@ -1464,31 +1470,31 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border,
   },
   petAvatarPlaceholder: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: colors.primaryLight,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border,
     justifyContent: "center",
     alignItems: "center",
   },
   itemTitle: {
     fontSize: 15,
     fontWeight: "700",
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
   },
   itemSubtitle: {
     fontSize: 13,
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
     marginTop: 2,
   },
   itemMeta: {
     fontSize: 12,
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
     marginTop: 4,
   },
   itemButtons: {
@@ -1499,12 +1505,12 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 8,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: colors.primaryLight,
     justifyContent: "center",
     alignItems: "center",
   },
   deleteIconButton: {
-    backgroundColor: COLORS.dangerLight,
+    backgroundColor: colors.dangerLight,
   },
   overlay: {
     flex: 1,
@@ -1513,7 +1519,9 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(15, 23, 42, 0.45)",
   },
   modalCard: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
     padding: 20,
     borderRadius: 16,
     width: "90%",
@@ -1522,12 +1530,12 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 18,
     fontWeight: "700",
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
     marginBottom: 12,
   },
   modalMessage: {
     fontSize: 15,
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
     marginBottom: 16,
   },
   modalButtons: {
@@ -1542,35 +1550,37 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   modalPrimaryButton: {
-    backgroundColor: COLORS.primary,
+    backgroundColor: colors.primary,
   },
   modalDangerButton: {
-    backgroundColor: COLORS.danger,
+    backgroundColor: colors.danger,
   },
   modalCancelButton: {
-    backgroundColor: COLORS.bg,
+    backgroundColor: colors.bg,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border,
   },
   modalButtonText: {
-    color: "#FFF",
+    color: "#FFFFFF",
     fontWeight: "600",
   },
   modalCancelText: {
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
     fontWeight: "600",
   },
   input: {
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border,
     borderRadius: 10,
     padding: 12,
     marginBottom: 10,
-    backgroundColor: COLORS.bg,
-    color: COLORS.textPrimary,
+    backgroundColor: colors.bg,
+    color: colors.textPrimary,
   },
   petModalCard: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
     padding: 22,
     borderRadius: 20,
     width: "92%",
@@ -1597,39 +1607,39 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 12,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: colors.primaryLight,
     alignItems: "center",
     justifyContent: "center",
   },
   petModalTitle: {
     fontSize: 18,
     fontWeight: "700",
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
   },
   petModalSubtitle: {
     fontSize: 13,
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
     marginTop: 2,
   },
   petModalCloseBtn: {
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: COLORS.bg,
+    backgroundColor: colors.bg,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
   petModalDivider: {
     height: 1,
-    backgroundColor: COLORS.border,
+    backgroundColor: colors.border,
     marginVertical: 14,
   },
   petFieldLabel: {
     fontSize: 13,
     fontWeight: "600",
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
     marginBottom: 6,
   },
   petFieldHeader: {
@@ -1641,21 +1651,21 @@ const styles = StyleSheet.create({
   },
   petFieldHint: {
     fontSize: 11,
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
   },
   petInputError: {
-    borderColor: COLORS.danger,
-    backgroundColor: COLORS.dangerLight,
+    borderColor: colors.danger,
+    backgroundColor: colors.dangerLight,
   },
   petFieldError: {
     fontSize: 12,
-    color: COLORS.danger,
+    color: colors.danger,
     fontWeight: "500",
     marginBottom: 14,
   },
   modalInlineError: {
     fontSize: 13,
-    color: COLORS.danger,
+    color: colors.danger,
     fontWeight: "600",
     marginTop: 2,
     marginBottom: 10,
@@ -1663,18 +1673,18 @@ const styles = StyleSheet.create({
   },
   petTextInput: {
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 11,
     fontSize: 15,
     marginBottom: 14,
-    backgroundColor: COLORS.bg,
-    color: COLORS.textPrimary,
+    backgroundColor: colors.bg,
+    color: colors.textPrimary,
   },
   petInputFocused: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.surface,
+    borderColor: colors.primary,
+    backgroundColor: colors.surface,
   },
   segmentedRow: {
     flexDirection: "row",
@@ -1690,29 +1700,29 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     borderRadius: 12,
     borderWidth: 1.5,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.bg,
+    borderColor: colors.border,
+    backgroundColor: colors.bg,
   },
   segmentedBtnSelected: {
-    backgroundColor: COLORS.primaryLight,
-    borderColor: COLORS.primary,
+    backgroundColor: colors.primaryLight,
+    borderColor: colors.primary,
   },
   segmentedText: {
     fontSize: 14,
     fontWeight: "600",
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
   },
   segmentedTextSelected: {
-    color: COLORS.primary,
+    color: colors.primary,
     fontWeight: "700",
   },
   pesoWrapper: {
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border,
     borderRadius: 12,
-    backgroundColor: COLORS.bg,
+    backgroundColor: colors.bg,
     paddingHorizontal: 14,
     marginBottom: 18,
   },
@@ -1720,12 +1730,12 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 11,
     fontSize: 15,
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
   },
   pesoSuffix: {
     fontSize: 14,
     fontWeight: "600",
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
     marginLeft: 8,
   },
   petModalActions: {
@@ -1743,25 +1753,27 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   petCancelBtn: {
-    backgroundColor: COLORS.bg,
+    backgroundColor: colors.bg,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border,
   },
   petSaveBtn: {
-    backgroundColor: COLORS.primary,
+    backgroundColor: colors.primary,
   },
   petCancelText: {
     fontSize: 14,
     fontWeight: "600",
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
   },
   petSaveText: {
     fontSize: 14,
     fontWeight: "700",
-    color: COLORS.surface,
+    color: "#FFFFFF",
   },
   sobreCard: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
     padding: 24,
     borderRadius: 20,
     width: "90%",
@@ -1781,7 +1793,7 @@ const styles = StyleSheet.create({
     width: 54,
     height: 54,
     borderRadius: 16,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: colors.primaryLight,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 10,
@@ -1789,11 +1801,11 @@ const styles = StyleSheet.create({
   sobreTitle: {
     fontSize: 22,
     fontWeight: "800",
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
   },
   sobreVersionBadge: {
     marginTop: 6,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: colors.primaryLight,
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: 12,
@@ -1801,11 +1813,11 @@ const styles = StyleSheet.create({
   sobreVersionText: {
     fontSize: 12,
     fontWeight: "700",
-    color: COLORS.primary,
+    color: colors.primary,
   },
   sobreDesc: {
     fontSize: 14,
-    color: COLORS.textSecondary,
+    color: colors.textSecondary,
     textAlign: "center",
     lineHeight: 20,
     marginBottom: 16,
@@ -1814,9 +1826,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: COLORS.bg,
+    backgroundColor: colors.bg,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -1827,13 +1839,13 @@ const styles = StyleSheet.create({
   sobreCreditsText: {
     fontSize: 12,
     fontWeight: "600",
-    color: COLORS.textPrimary,
+    color: colors.textPrimary,
     flexShrink: 1,
     textAlign: "center",
   },
   sobreCloseBtn: {
     width: "100%",
-    backgroundColor: COLORS.primary,
+    backgroundColor: colors.primary,
     paddingVertical: 12,
     borderRadius: 12,
     alignItems: "center",
@@ -1841,6 +1853,7 @@ const styles = StyleSheet.create({
   sobreCloseText: {
     fontSize: 14,
     fontWeight: "700",
-    color: COLORS.surface,
+    color: "#FFFFFF",
   },
-});
+  });
+}

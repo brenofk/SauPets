@@ -1,5 +1,5 @@
 // src/components/ModalFeedback.tsx
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import {
   Modal,
   View,
@@ -10,7 +10,8 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { COLORS } from "../estilos/cores";
+import { ThemeColors } from "../estilos/cores";
+import { useTheme } from "../contexts/ThemeContext";
 
 export type TipoFeedback = "sucesso" | "erro" | "confirmacao";
 
@@ -39,6 +40,8 @@ export default function ModalFeedback({
   carregando = false,
   autoCloseMs,
 }: ModalFeedbackProps): React.ReactElement {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const scaleAnim = useRef(new Animated.Value(0.8)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
   const iconScaleAnim = useRef(new Animated.Value(0)).current;
@@ -145,7 +148,7 @@ export default function ModalFeedback({
                 ehPerigo && styles.iconCircleDanger,
               ]}
             >
-              <Ionicons name={iconeNome} size={32} color={COLORS.surface} />
+              <Ionicons name={iconeNome} size={32} color="#FFFFFF" />
             </View>
           </Animated.View>
 
@@ -170,7 +173,7 @@ export default function ModalFeedback({
                 disabled={carregando}
               >
                 {carregando ? (
-                  <ActivityIndicator size="small" color={COLORS.surface} />
+                  <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
                   <Text style={styles.confirmBtnText}>{labelConfirmar}</Text>
                 )}
@@ -194,104 +197,108 @@ export default function ModalFeedback({
   );
 }
 
-const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: "rgba(15, 23, 42, 0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 24,
-  },
-  card: {
-    width: "100%",
-    maxWidth: 360,
-    backgroundColor: COLORS.surface,
-    borderRadius: 20,
-    paddingHorizontal: 24,
-    paddingTop: 28,
-    paddingBottom: 22,
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.18,
-    shadowRadius: 24,
-    elevation: 12,
-  },
-  iconOuterRing: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    backgroundColor: COLORS.primaryLight,
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 18,
-  },
-  iconOuterRingDanger: {
-    backgroundColor: COLORS.dangerLight,
-  },
-  iconCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: COLORS.primary,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  iconCircleDanger: {
-    backgroundColor: COLORS.danger,
-  },
-  titulo: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: COLORS.textPrimary,
-    textAlign: "center",
-    marginBottom: 8,
-  },
-  mensagem: {
-    fontSize: 14,
-    color: COLORS.textSecondary,
-    textAlign: "center",
-    lineHeight: 20,
-    marginBottom: 22,
-  },
-  actionsRow: {
-    flexDirection: "row",
-    gap: 10,
-    width: "100%",
-  },
-  actionBtn: {
-    flex: 1,
-    paddingVertical: 13,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  cancelBtn: {
-    backgroundColor: COLORS.bg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  cancelBtnText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: COLORS.textPrimary,
-  },
-  singleBtn: {
-    width: "100%",
-    paddingVertical: 13,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  primaryBtn: {
-    backgroundColor: COLORS.primary,
-  },
-  dangerBtn: {
-    backgroundColor: COLORS.danger,
-  },
-  confirmBtnText: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: COLORS.surface,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    overlay: {
+      flex: 1,
+      backgroundColor: "rgba(15, 23, 42, 0.5)",
+      justifyContent: "center",
+      alignItems: "center",
+      padding: 24,
+    },
+    card: {
+      width: "100%",
+      maxWidth: 360,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 20,
+      paddingHorizontal: 24,
+      paddingTop: 28,
+      paddingBottom: 22,
+      alignItems: "center",
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 12 },
+      shadowOpacity: 0.18,
+      shadowRadius: 24,
+      elevation: 12,
+    },
+    iconOuterRing: {
+      width: 76,
+      height: 76,
+      borderRadius: 38,
+      backgroundColor: colors.primaryLight,
+      justifyContent: "center",
+      alignItems: "center",
+      marginBottom: 18,
+    },
+    iconOuterRingDanger: {
+      backgroundColor: colors.dangerLight,
+    },
+    iconCircle: {
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      backgroundColor: colors.primary,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    iconCircleDanger: {
+      backgroundColor: colors.danger,
+    },
+    titulo: {
+      fontSize: 20,
+      fontWeight: "700",
+      color: colors.textPrimary,
+      textAlign: "center",
+      marginBottom: 8,
+    },
+    mensagem: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      textAlign: "center",
+      lineHeight: 20,
+      marginBottom: 22,
+    },
+    actionsRow: {
+      flexDirection: "row",
+      gap: 10,
+      width: "100%",
+    },
+    actionBtn: {
+      flex: 1,
+      paddingVertical: 13,
+      borderRadius: 12,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    cancelBtn: {
+      backgroundColor: colors.bg,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    cancelBtnText: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    singleBtn: {
+      width: "100%",
+      paddingVertical: 13,
+      borderRadius: 12,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    primaryBtn: {
+      backgroundColor: colors.primary,
+    },
+    dangerBtn: {
+      backgroundColor: colors.danger,
+    },
+    confirmBtnText: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: "#FFFFFF",
+    },
+  });
+}

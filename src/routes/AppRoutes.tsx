@@ -1,8 +1,9 @@
-import React, { useContext } from "react";
+import React, { useContext, useMemo } from "react";
 import { View, ActivityIndicator, StyleSheet } from "react-native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { AuthContext } from "../contexts/AuthContext";
-import { cores } from "../estilos/cores";
+import { useTheme } from "../contexts/ThemeContext";
+import { ThemeColors } from "../estilos/cores";
 
 // Telas
 import Login from "../screens/Auth/Login";
@@ -28,11 +29,13 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function AppRoutes() {
   const { user, loading } = useContext(AuthContext);
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={cores.verdePrincipal} />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
@@ -59,11 +62,13 @@ export default function AppRoutes() {
   );
 }
 
-const styles = StyleSheet.create({
-  loadingContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: cores.fundoSecundario,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    loadingContainer: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      backgroundColor: colors.bg,
+    },
+  });
+}

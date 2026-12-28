@@ -11,7 +11,8 @@ import {
   ViewStyle,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { COLORS } from "../estilos/cores";
+import { ThemeColors } from "../estilos/cores";
+import { useTheme } from "../contexts/ThemeContext";
 
 type SeletorDataProps = {
   valor: string; // "YYYY-MM-DD" ou ""
@@ -140,6 +141,8 @@ export function SeletorData({
   temErro = false,
   containerStyle,
 }: SeletorDataProps): React.ReactElement {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const hoje = useMemo(() => new Date(), []);
   const [modalVisivel, setModalVisivel] = useState(false);
   const [modoSelecao, setModoSelecao] = useState<"dias" | "mesAno">("dias");
@@ -244,7 +247,7 @@ export function SeletorData({
         <Ionicons
           name="calendar-outline"
           size={20}
-          color={COLORS.textSecondary}
+          color={colors.textSecondary}
         />
       </TouchableOpacity>
 
@@ -272,7 +275,7 @@ export function SeletorData({
                 <Ionicons
                   name="chevron-back"
                   size={18}
-                  color={COLORS.textPrimary}
+                  color={colors.textPrimary}
                 />
               </TouchableOpacity>
 
@@ -289,7 +292,7 @@ export function SeletorData({
                 <Ionicons
                   name={modoSelecao === "dias" ? "chevron-down" : "chevron-up"}
                   size={16}
-                  color={COLORS.primary}
+                  color={colors.primary}
                 />
               </TouchableOpacity>
 
@@ -301,7 +304,7 @@ export function SeletorData({
                 <Ionicons
                   name="chevron-forward"
                   size={18}
-                  color={COLORS.textPrimary}
+                  color={colors.textPrimary}
                 />
               </TouchableOpacity>
             </View>
@@ -464,235 +467,239 @@ export function SeletorData({
   );
 }
 
-const styles = StyleSheet.create({
-  wrapper: {
-    width: "100%",
-    marginBottom: 10,
-  },
-  campo: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: COLORS.bg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  campoErro: {
-    borderColor: COLORS.danger,
-    backgroundColor: COLORS.dangerLight,
-  },
-  texto: {
-    fontSize: 15,
-    color: COLORS.textPrimary,
-  },
-  placeholder: {
-    color: COLORS.textSecondary,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(15, 23, 42, 0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 20,
-  },
-  modalCard: {
-    width: "100%",
-    maxWidth: 360,
-    backgroundColor: COLORS.surface,
-    borderRadius: 20,
-    padding: 18,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.16,
-    shadowRadius: 20,
-    elevation: 10,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 12,
-  },
-  navBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: COLORS.bg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  headerTitleBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-    backgroundColor: COLORS.primaryLight,
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: COLORS.textPrimary,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: COLORS.border,
-    marginVertical: 8,
-  },
-  weekRow: {
-    flexDirection: "row",
-    marginTop: 4,
-    marginBottom: 6,
-  },
-  weekCell: {
-    width: "14.2857%",
-    alignItems: "center",
-    paddingVertical: 4,
-  },
-  weekText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: COLORS.textSecondary,
-  },
-  daysGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-  },
-  dayCell: {
-    width: "14.2857%",
-    aspectRatio: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 2,
-  },
-  dayCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  dayToday: {
-    borderWidth: 1.5,
-    borderColor: COLORS.primary,
-  },
-  daySelected: {
-    backgroundColor: COLORS.primary,
-  },
-  dayText: {
-    fontSize: 14,
-    fontWeight: "500",
-    color: COLORS.textPrimary,
-  },
-  dayOutsideText: {
-    color: COLORS.textSecondary,
-    opacity: 0.45,
-  },
-  dayTodayText: {
-    color: COLORS.primary,
-    fontWeight: "700",
-  },
-  daySelectedText: {
-    color: COLORS.surface,
-    fontWeight: "700",
-  },
-  pickerSection: {
-    paddingVertical: 6,
-  },
-  sectionLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: COLORS.textSecondary,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-    marginBottom: 8,
-  },
-  grid4: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  gridChip: {
-    width: "22.8%",
-    paddingVertical: 9,
-    borderRadius: 10,
-    backgroundColor: COLORS.bg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  gridChipSelected: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  gridChipText: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: COLORS.textPrimary,
-  },
-  gridChipTextSelected: {
-    color: COLORS.surface,
-    fontWeight: "700",
-  },
-  footer: {
-    marginTop: 6,
-    gap: 12,
-  },
-  quickActions: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  quickBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  quickBtnHojeText: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: COLORS.primary,
-  },
-  quickBtnLimparText: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: COLORS.textSecondary,
-  },
-  modalActions: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    gap: 10,
-  },
-  modalBtn: {
-    flex: 1,
-    paddingVertical: 11,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  modalBtnCancel: {
-    backgroundColor: COLORS.bg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  modalBtnConfirm: {
-    backgroundColor: COLORS.primary,
-  },
-  modalBtnCancelText: {
-    fontSize: 14,
-    color: COLORS.textPrimary,
-    fontWeight: "600",
-  },
-  modalBtnConfirmText: {
-    fontSize: 14,
-    color: COLORS.surface,
-    fontWeight: "700",
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    wrapper: {
+      width: "100%",
+      marginBottom: 10,
+    },
+    campo: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      backgroundColor: colors.bg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+    },
+    campoErro: {
+      borderColor: colors.danger,
+      backgroundColor: colors.dangerLight,
+    },
+    texto: {
+      fontSize: 15,
+      color: colors.textPrimary,
+    },
+    placeholder: {
+      color: colors.textSecondary,
+    },
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: "rgba(15, 23, 42, 0.5)",
+      justifyContent: "center",
+      alignItems: "center",
+      padding: 20,
+    },
+    modalCard: {
+      width: "100%",
+      maxWidth: 360,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 20,
+      padding: 18,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: 0.16,
+      shadowRadius: 20,
+      elevation: 10,
+    },
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginBottom: 12,
+    },
+    navBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: colors.bg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    headerTitleBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 12,
+      backgroundColor: colors.primaryLight,
+    },
+    headerTitle: {
+      fontSize: 16,
+      fontWeight: "700",
+      color: colors.textPrimary,
+    },
+    divider: {
+      height: 1,
+      backgroundColor: colors.border,
+      marginVertical: 8,
+    },
+    weekRow: {
+      flexDirection: "row",
+      marginTop: 4,
+      marginBottom: 6,
+    },
+    weekCell: {
+      width: "14.2857%",
+      alignItems: "center",
+      paddingVertical: 4,
+    },
+    weekText: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.textSecondary,
+    },
+    daysGrid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+    },
+    dayCell: {
+      width: "14.2857%",
+      aspectRatio: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 2,
+    },
+    dayCircle: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    dayToday: {
+      borderWidth: 1.5,
+      borderColor: colors.primary,
+    },
+    daySelected: {
+      backgroundColor: colors.primary,
+    },
+    dayText: {
+      fontSize: 14,
+      fontWeight: "500",
+      color: colors.textPrimary,
+    },
+    dayOutsideText: {
+      color: colors.textSecondary,
+      opacity: 0.45,
+    },
+    dayTodayText: {
+      color: colors.primary,
+      fontWeight: "700",
+    },
+    daySelectedText: {
+      color: "#FFFFFF",
+      fontWeight: "700",
+    },
+    pickerSection: {
+      paddingVertical: 6,
+    },
+    sectionLabel: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.textSecondary,
+      textTransform: "uppercase",
+      letterSpacing: 0.5,
+      marginBottom: 8,
+    },
+    grid4: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+    },
+    gridChip: {
+      width: "22.8%",
+      paddingVertical: 9,
+      borderRadius: 10,
+      backgroundColor: colors.bg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    gridChipSelected: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    gridChipText: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    gridChipTextSelected: {
+      color: "#FFFFFF",
+      fontWeight: "700",
+    },
+    footer: {
+      marginTop: 6,
+      gap: 12,
+    },
+    quickActions: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    quickBtn: {
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 8,
+    },
+    quickBtnHojeText: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    quickBtnLimparText: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.textSecondary,
+    },
+    modalActions: {
+      flexDirection: "row",
+      justifyContent: "flex-end",
+      gap: 10,
+    },
+    modalBtn: {
+      flex: 1,
+      paddingVertical: 11,
+      borderRadius: 12,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    modalBtnCancel: {
+      backgroundColor: colors.bg,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    modalBtnConfirm: {
+      backgroundColor: colors.primary,
+    },
+    modalBtnCancelText: {
+      fontSize: 14,
+      color: colors.textPrimary,
+      fontWeight: "600",
+    },
+    modalBtnConfirmText: {
+      fontSize: 14,
+      color: "#FFFFFF",
+      fontWeight: "700",
+    },
+  });
+}

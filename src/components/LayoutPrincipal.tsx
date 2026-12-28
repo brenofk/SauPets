@@ -1,5 +1,5 @@
 // src/components/LayoutPrincipal.tsx
-import React, { useState, useContext, useCallback, useRef } from "react";
+import React, { useState, useContext, useCallback, useRef, useMemo } from "react";
 import {
   View,
   Text,
@@ -16,8 +16,9 @@ import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../routes/AppRoutes";
 import { AuthContext } from "../contexts/AuthContext";
+import { useTheme } from "../contexts/ThemeContext";
 import { API_URL } from "../config/config";
-import { COLORS } from "../estilos/cores";
+import { ThemeColors } from "../estilos/cores";
 import { MenuLateral, TelaAtivaMenu } from "./MenuLateral";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -46,6 +47,8 @@ export function LayoutPrincipal({
 }: LayoutPrincipalProps): React.ReactElement {
   const navigation = useNavigation<NavigationProp>();
   const { user, signOut, authFetch } = useContext(AuthContext);
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const { width } = useWindowDimensions();
 
   const isTabletOrDesktop = width >= 768;
@@ -196,7 +199,7 @@ export function LayoutPrincipal({
           >
             <View style={styles.sobreHeader}>
               <View style={styles.sobreBadge}>
-                <Ionicons name="paw" size={26} color={COLORS.primary} />
+                <Ionicons name="paw" size={26} color={colors.primary} />
               </View>
               <Text style={styles.sobreTitle}>SauPet</Text>
               <View style={styles.sobreVersionBadge}>
@@ -214,7 +217,7 @@ export function LayoutPrincipal({
               <Ionicons
                 name="heart-outline"
                 size={16}
-                color={COLORS.primary}
+                color={colors.primary}
               />
               <Text style={styles.sobreCreditsText}>
                 Desenvolvido para a comunidade SauPet • Projeto Educacional
@@ -235,113 +238,117 @@ export function LayoutPrincipal({
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: COLORS.bg,
-  },
-  screenDesktop: {
-    flexDirection: "row",
-  },
-  container: {
-    width: "100%",
-    maxWidth: 860,
-    alignSelf: "center",
-    flexGrow: 1,
-    padding: 20,
-    paddingBottom: 40,
-  },
-  containerDesktop: {
-    paddingHorizontal: 32,
-    paddingTop: 28,
-  },
-  overlay: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "rgba(15, 23, 42, 0.45)",
-  },
-  sobreCard: {
-    backgroundColor: COLORS.surface,
-    padding: 24,
-    borderRadius: 20,
-    width: "90%",
-    maxWidth: 380,
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.16,
-    shadowRadius: 20,
-    elevation: 10,
-  },
-  sobreHeader: {
-    alignItems: "center",
-    marginBottom: 14,
-  },
-  sobreBadge: {
-    width: 54,
-    height: 54,
-    borderRadius: 16,
-    backgroundColor: COLORS.primaryLight,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 10,
-  },
-  sobreTitle: {
-    fontSize: 22,
-    fontWeight: "800",
-    color: COLORS.textPrimary,
-  },
-  sobreVersionBadge: {
-    marginTop: 6,
-    backgroundColor: COLORS.primaryLight,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 12,
-  },
-  sobreVersionText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: COLORS.primary,
-  },
-  sobreDesc: {
-    fontSize: 14,
-    color: COLORS.textSecondary,
-    textAlign: "center",
-    lineHeight: 20,
-    marginBottom: 16,
-  },
-  sobreCreditsBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: COLORS.bg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginBottom: 18,
-    width: "100%",
-    justifyContent: "center",
-  },
-  sobreCreditsText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: COLORS.textPrimary,
-    flexShrink: 1,
-    textAlign: "center",
-  },
-  sobreCloseBtn: {
-    width: "100%",
-    backgroundColor: COLORS.primary,
-    paddingVertical: 12,
-    borderRadius: 12,
-    alignItems: "center",
-  },
-  sobreCloseText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: COLORS.surface,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.bg,
+    },
+    screenDesktop: {
+      flexDirection: "row",
+    },
+    container: {
+      width: "100%",
+      maxWidth: 860,
+      alignSelf: "center",
+      flexGrow: 1,
+      padding: 20,
+      paddingBottom: 40,
+    },
+    containerDesktop: {
+      paddingHorizontal: 32,
+      paddingTop: 28,
+    },
+    overlay: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      backgroundColor: "rgba(15, 23, 42, 0.45)",
+    },
+    sobreCard: {
+      backgroundColor: colors.surface,
+      padding: 24,
+      borderRadius: 20,
+      width: "90%",
+      maxWidth: 380,
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.border,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: 0.16,
+      shadowRadius: 20,
+      elevation: 10,
+    },
+    sobreHeader: {
+      alignItems: "center",
+      marginBottom: 14,
+    },
+    sobreBadge: {
+      width: 54,
+      height: 54,
+      borderRadius: 16,
+      backgroundColor: colors.primaryLight,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 10,
+    },
+    sobreTitle: {
+      fontSize: 22,
+      fontWeight: "800",
+      color: colors.textPrimary,
+    },
+    sobreVersionBadge: {
+      marginTop: 6,
+      backgroundColor: colors.primaryLight,
+      paddingHorizontal: 10,
+      paddingVertical: 3,
+      borderRadius: 12,
+    },
+    sobreVersionText: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.primary,
+    },
+    sobreDesc: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      textAlign: "center",
+      lineHeight: 20,
+      marginBottom: 16,
+    },
+    sobreCreditsBox: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      backgroundColor: colors.bg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      marginBottom: 18,
+      width: "100%",
+      justifyContent: "center",
+    },
+    sobreCreditsText: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      flexShrink: 1,
+      textAlign: "center",
+    },
+    sobreCloseBtn: {
+      width: "100%",
+      backgroundColor: colors.primary,
+      paddingVertical: 12,
+      borderRadius: 12,
+      alignItems: "center",
+    },
+    sobreCloseText: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.surface,
+    },
+  });
+}

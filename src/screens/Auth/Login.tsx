@@ -1,4 +1,4 @@
-import React, { useState, useContext } from "react";
+import React, { useState, useContext, useMemo } from "react";
 import {
   View,
   Text,
@@ -13,9 +13,10 @@ import { Feather } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { useFonts } from "expo-font";
 import { AuthContext } from "../../contexts/AuthContext";
+import { useTheme } from "../../contexts/ThemeContext";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../../routes/AppRoutes";
-import { COLORS } from '../../estilos/cores';
+import { ThemeColors } from "../../estilos/cores";
 
 type LoginScreenNavigationProp = NativeStackNavigationProp<
   RootStackParamList,
@@ -25,6 +26,8 @@ type LoginScreenNavigationProp = NativeStackNavigationProp<
 export default function Login() {
   const navigation = useNavigation<LoginScreenNavigationProp>();
   const { signIn } = useContext(AuthContext);
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
@@ -41,7 +44,7 @@ export default function Login() {
   if (!fontsLoaded) {
     return (
       <View style={styles.loaderContainer}>
-        <ActivityIndicator size="large" color={COLORS.primary} />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
@@ -81,7 +84,7 @@ export default function Login() {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <View style={styles.logoContainer}>
-        <Feather name="heart" size={50} color={COLORS.primary} />
+        <Feather name="heart" size={50} color={colors.primary} />
         <Text style={styles.appName}>SauPet</Text>
         <Text style={styles.subtitle}>
           Cuidado veterinário na palma da sua mão
@@ -94,12 +97,12 @@ export default function Login() {
           Acesse sua conta para cuidar dos seus pets
         </Text>
 
-        <View style={[styles.inputContainer, emailError ? { borderColor: COLORS.danger } : null]}>
-          <Feather name="mail" size={20} color={COLORS.textSecondary} style={styles.icon} />
+        <View style={[styles.inputContainer, emailError ? { borderColor: colors.danger } : null]}>
+          <Feather name="mail" size={20} color={colors.textSecondary} style={styles.icon} />
           <TextInput
             style={styles.input}
             placeholder="seu@email.com"
-            placeholderTextColor={COLORS.textSecondary}
+            placeholderTextColor={colors.textSecondary}
             value={email}
             onChangeText={setEmail}
             keyboardType="email-address"
@@ -108,12 +111,12 @@ export default function Login() {
         </View>
         {emailError ? <Text style={styles.errorText}>{emailError}</Text> : null}
 
-        <View style={[styles.inputContainer, senhaError ? { borderColor: COLORS.danger } : null]}>
-          <Feather name="lock" size={20} color={COLORS.textSecondary} style={styles.icon} />
+        <View style={[styles.inputContainer, senhaError ? { borderColor: colors.danger } : null]}>
+          <Feather name="lock" size={20} color={colors.textSecondary} style={styles.icon} />
           <TextInput
             style={styles.input}
             placeholder="Sua senha"
-            placeholderTextColor={COLORS.textSecondary}
+            placeholderTextColor={colors.textSecondary}
             secureTextEntry={!showPassword}
             value={senha}
             onChangeText={setSenha}
@@ -122,7 +125,7 @@ export default function Login() {
             <Feather
               name={showPassword ? "eye-off" : "eye"}
               size={20}
-              color={COLORS.primary}
+              color={colors.primary}
               style={{ marginRight: 8 }}
             />
           </TouchableOpacity>
@@ -141,7 +144,7 @@ export default function Login() {
           disabled={loading}
         >
           {loading ? (
-            <ActivityIndicator color={COLORS.surface} />
+            <ActivityIndicator color="#FFFFFF" />
           ) : (
             <Text style={styles.buttonText}>Entrar</Text>
           )}
@@ -161,83 +164,85 @@ export default function Login() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.bg,
-    justifyContent: "center",
-    padding: 20,
-  },
-  loaderContainer: {
-    flex: 1,
-    backgroundColor: COLORS.bg,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  logoContainer: { alignItems: "center", marginBottom: 30 },
-  appName: { fontSize: 26, fontWeight: "bold", color: COLORS.textPrimary, marginTop: 10 },
-  subtitle: { fontSize: 14, color: COLORS.textSecondary, textAlign: "center" },
-  card: {
-    width: "100%",
-    maxWidth: 460,
-    alignSelf: "center",
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 22,
-    borderRadius: 16,
-    shadowColor: "#0F172A",
-    shadowOpacity: 0.05,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: "600",
-    marginBottom: 4,
-    textAlign: "center",
-    color: COLORS.textPrimary,
-  },
-  description: {
-    fontSize: 14,
-    color: COLORS.textSecondary,
-    marginBottom: 16,
-    textAlign: "center",
-  },
-  inputContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.bg,
-    borderRadius: 12,
-    marginBottom: 12,
-    paddingHorizontal: 10,
-  },
-  icon: { marginRight: 8 },
-  input: { flex: 1, paddingVertical: 10, fontSize: 14, color: COLORS.textPrimary },
-  forgotText: {
-    color: COLORS.primary,
-    fontSize: 13,
-    textAlign: "right",
-    marginBottom: 16,
-  },
-  button: {
-    backgroundColor: COLORS.primary,
-    borderRadius: 12,
-    paddingVertical: 13,
-    alignItems: "center",
-    marginBottom: 16,
-  },
-  buttonText: { color: COLORS.surface, fontSize: 16, fontWeight: "600" },
-  registerText: { fontSize: 14, textAlign: "center", color: COLORS.textSecondary },
-  registerLink: { color: COLORS.primary, fontWeight: "600" },
-  errorText: {
-    color: COLORS.danger,
-    fontSize: 12,
-    marginBottom: 8,
-    marginLeft: 4,
-    textAlign: "center",
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.bg,
+      justifyContent: "center",
+      padding: 20,
+    },
+    loaderContainer: {
+      flex: 1,
+      backgroundColor: colors.bg,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    logoContainer: { alignItems: "center", marginBottom: 30 },
+    appName: { fontSize: 26, fontWeight: "bold", color: colors.textPrimary, marginTop: 10 },
+    subtitle: { fontSize: 14, color: colors.textSecondary, textAlign: "center" },
+    card: {
+      width: "100%",
+      maxWidth: 460,
+      alignSelf: "center",
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 22,
+      borderRadius: 16,
+      shadowColor: "#0F172A",
+      shadowOpacity: 0.05,
+      shadowOffset: { width: 0, height: 2 },
+      shadowRadius: 8,
+      elevation: 3,
+    },
+    title: {
+      fontSize: 20,
+      fontWeight: "600",
+      marginBottom: 4,
+      textAlign: "center",
+      color: colors.textPrimary,
+    },
+    description: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      marginBottom: 16,
+      textAlign: "center",
+    },
+    inputContainer: {
+      flexDirection: "row",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.bg,
+      borderRadius: 12,
+      marginBottom: 12,
+      paddingHorizontal: 10,
+    },
+    icon: { marginRight: 8 },
+    input: { flex: 1, paddingVertical: 10, fontSize: 14, color: colors.textPrimary },
+    forgotText: {
+      color: colors.primary,
+      fontSize: 13,
+      textAlign: "right",
+      marginBottom: 16,
+    },
+    button: {
+      backgroundColor: colors.primary,
+      borderRadius: 12,
+      paddingVertical: 13,
+      alignItems: "center",
+      marginBottom: 16,
+    },
+    buttonText: { color: "#FFFFFF", fontSize: 16, fontWeight: "600" },
+    registerText: { fontSize: 14, textAlign: "center", color: colors.textSecondary },
+    registerLink: { color: colors.primary, fontWeight: "600" },
+    errorText: {
+      color: colors.danger,
+      fontSize: 12,
+      marginBottom: 8,
+      marginLeft: 4,
+      textAlign: "center",
+    },
+  });
+}

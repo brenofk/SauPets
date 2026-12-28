@@ -1,14 +1,8 @@
 // src/utils/validacoes.ts
-import { COLORS } from "../estilos/cores";
+import { COLORS, ThemeColors } from "../estilos/cores";
 
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export const TAMANHO_MAX_IMAGEM_BYTES = 5 * 1024 * 1024; // 5 MB
-
-const CORES_FORCA = {
-  fraca: COLORS.danger,
-  media: COLORS.warning,
-  forte: COLORS.primary,
-};
 
 /**
  * Valida formato básico de e-mail.
@@ -48,7 +42,16 @@ export function validarCpf(cpf: string): boolean {
 /**
  * Avalia os 5 requisitos de senha forte e retorna progresso, cor e rótulo.
  */
-export function avaliarForcaSenha(senha: string) {
+export function avaliarForcaSenha(
+  senha: string,
+  colors: ThemeColors = COLORS
+) {
+  const coresForca = {
+    fraca: colors.danger,
+    media: colors.warning,
+    forte: colors.primary,
+  };
+
   const requisitos = [
     { texto: "Mínimo de 12 caracteres", valido: senha.length >= 12 },
     { texto: "1 letra maiúscula", valido: /[A-Z]/.test(senha) },
@@ -76,7 +79,7 @@ export function avaliarForcaSenha(senha: string) {
   return {
     requisitos,
     valido: cumpridos === requisitos.length,
-    cor: CORES_FORCA[nivel],
+    cor: coresForca[nivel],
     label,
     progresso: (cumpridos / requisitos.length) * 100,
   };

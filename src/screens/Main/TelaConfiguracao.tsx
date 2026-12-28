@@ -1,5 +1,5 @@
 // src/screens/Main/TelaConfiguracao.tsx
-import React, { useContext, useState, useCallback } from "react";
+import React, { useContext, useState, useCallback, useMemo } from "react";
 import {
   View,
   Text,
@@ -20,8 +20,9 @@ import {
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../../routes/AppRoutes";
 import { AuthContext } from "../../contexts/AuthContext";
+import { useTheme } from "../../contexts/ThemeContext";
 import { API_URL } from "../../config/config";
-import { COLORS } from "../../estilos/cores";
+import { ThemeColors } from "../../estilos/cores";
 import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
 import { LayoutPrincipal } from "../../components/LayoutPrincipal";
 import {
@@ -39,6 +40,8 @@ export default function TelaConfiguracao() {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<ConfigRouteProp>();
   const { user, signOut, authFetch } = useContext(AuthContext);
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [excluindo, setExcluindo] = useState(false);
   const [lembretesAtivos, setLembretesAtivosState] = useState(true);
   const [testandoNotificacao, setTestandoNotificacao] = useState(false);
@@ -239,7 +242,7 @@ export default function TelaConfiguracao() {
                   <Ionicons
                     name="arrow-back"
                     size={22}
-                    color={COLORS.textPrimary}
+                    color={colors.textPrimary}
                   />
                 </TouchableOpacity>
               )}
@@ -257,7 +260,7 @@ export default function TelaConfiguracao() {
                   <Ionicons
                     name="menu-outline"
                     size={26}
-                    color={COLORS.textPrimary}
+                    color={colors.textPrimary}
                   />
                 </TouchableOpacity>
               )}
@@ -271,13 +274,13 @@ export default function TelaConfiguracao() {
                 <View
                   style={[
                     styles.optionIconBox,
-                    { backgroundColor: COLORS.primaryLight },
+                    { backgroundColor: colors.primaryLight },
                   ]}
                 >
                   <Ionicons
                     name="notifications-outline"
                     size={20}
-                    color={COLORS.primary}
+                    color={colors.primary}
                   />
                 </View>
                 <View style={{ flex: 1 }}>
@@ -290,11 +293,11 @@ export default function TelaConfiguracao() {
                   value={lembretesAtivos}
                   onValueChange={handleToggleLembretes}
                   trackColor={{
-                    false: COLORS.border,
-                    true: COLORS.primaryLight,
+                    false: colors.border,
+                    true: colors.primaryLight,
                   }}
                   thumbColor={
-                    lembretesAtivos ? COLORS.primary : COLORS.textSecondary
+                    lembretesAtivos ? colors.primary : colors.textSecondary
                   }
                 />
               </View>
@@ -307,16 +310,16 @@ export default function TelaConfiguracao() {
                 <View
                   style={[
                     styles.optionIconBox,
-                    { backgroundColor: COLORS.infoLight },
+                    { backgroundColor: colors.infoLight },
                   ]}
                 >
                   {testandoNotificacao ? (
-                    <ActivityIndicator size="small" color={COLORS.info} />
+                    <ActivityIndicator size="small" color={colors.info} />
                   ) : (
                     <Ionicons
                       name="paper-plane-outline"
                       size={20}
-                      color={COLORS.info}
+                      color={colors.info}
                     />
                   )}
                 </View>
@@ -329,7 +332,7 @@ export default function TelaConfiguracao() {
                 <Ionicons
                   name="chevron-forward"
                   size={18}
-                  color={COLORS.textSecondary}
+                  color={colors.textSecondary}
                 />
               </TouchableOpacity>
             </View>
@@ -345,7 +348,7 @@ export default function TelaConfiguracao() {
                       resizeMode="cover"
                     />
                   ) : (
-                    <Ionicons name="person" size={20} color={COLORS.primary} />
+                    <Ionicons name="person" size={20} color={colors.primary} />
                   )}
                 </View>
                 <View style={{ flex: 1 }}>
@@ -370,20 +373,20 @@ export default function TelaConfiguracao() {
                 <View
                   style={[
                     styles.optionIconBox,
-                    { backgroundColor: COLORS.primaryLight },
+                    { backgroundColor: colors.primaryLight },
                   ]}
                 >
                   <Ionicons
                     name="create-outline"
                     size={20}
-                    color={COLORS.primary}
+                    color={colors.primary}
                   />
                 </View>
                 <Text style={styles.optionText}>Alterar dados</Text>
                 <Ionicons
                   name="chevron-forward"
                   size={18}
-                  color={COLORS.textSecondary}
+                  color={colors.textSecondary}
                 />
               </TouchableOpacity>
 
@@ -395,26 +398,26 @@ export default function TelaConfiguracao() {
                 <View
                   style={[
                     styles.optionIconBox,
-                    { backgroundColor: COLORS.dangerLight },
+                    { backgroundColor: colors.dangerLight },
                   ]}
                 >
                   {excluindo ? (
-                    <ActivityIndicator size="small" color={COLORS.danger} />
+                    <ActivityIndicator size="small" color={colors.danger} />
                   ) : (
                     <Ionicons
                       name="trash-outline"
                       size={20}
-                      color={COLORS.danger}
+                      color={colors.danger}
                     />
                   )}
                 </View>
-                <Text style={[styles.optionText, { color: COLORS.danger }]}>
+                <Text style={[styles.optionText, { color: colors.danger }]}>
                   {excluindo ? "Excluindo conta..." : "Excluir conta"}
                 </Text>
                 <Ionicons
                   name="chevron-forward"
                   size={18}
-                  color={COLORS.danger}
+                  color={colors.danger}
                 />
               </TouchableOpacity>
             </View>
@@ -426,7 +429,7 @@ export default function TelaConfiguracao() {
                 onPress={() => navigation.navigate("Dashboard")}
                 disabled={excluindo}
               >
-                <Ionicons name="home-outline" size={18} color={COLORS.primary} />
+                <Ionicons name="home-outline" size={18} color={colors.primary} />
                 <Text style={styles.secondaryButtonText}>Voltar ao Início</Text>
               </TouchableOpacity>
             )}
@@ -465,136 +468,138 @@ export default function TelaConfiguracao() {
   );
 }
 
-const styles = StyleSheet.create({
-  headerContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    marginBottom: 24,
-  },
-  iconActionButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  headerTextGroup: {
-    flex: 1,
-  },
-  headerText: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: COLORS.textPrimary,
-  },
-  headerSubtitle: {
-    fontSize: 13,
-    color: COLORS.textSecondary,
-    marginTop: 2,
-  },
-  card: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 16,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
-    marginBottom: 16,
-  },
-  cardSectionTitle: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: COLORS.textSecondary,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-    marginBottom: 6,
-  },
-  accountSummary: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingVertical: 4,
-  },
-  avatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: COLORS.primaryLight,
-    justifyContent: "center",
-    alignItems: "center",
-    overflow: "hidden",
-  },
-  avatarImage: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-  },
-  accountName: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: COLORS.textPrimary,
-  },
-  accountEmail: {
-    fontSize: 13,
-    color: COLORS.textSecondary,
-    marginTop: 2,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: COLORS.border,
-    marginVertical: 14,
-  },
-  optionButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    gap: 12,
-  },
-  lastOptionButton: {
-    borderBottomWidth: 0,
-    paddingBottom: 4,
-  },
-  optionIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  optionText: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: "600",
-    color: COLORS.textPrimary,
-  },
-  optionSubtext: {
-    fontSize: 12,
-    color: COLORS.textSecondary,
-    marginTop: 2,
-  },
-  secondaryButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1.5,
-    borderColor: COLORS.primary,
-    paddingVertical: 13,
-    borderRadius: 12,
-  },
-  secondaryButtonText: {
-    color: COLORS.primary,
-    fontSize: 15,
-    fontWeight: "600",
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    headerContainer: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 14,
+      marginBottom: 24,
+    },
+    iconActionButton: {
+      width: 42,
+      height: 42,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    headerTextGroup: {
+      flex: 1,
+    },
+    headerText: {
+      fontSize: 20,
+      fontWeight: "700",
+      color: colors.textPrimary,
+    },
+    headerSubtitle: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: 18,
+      borderWidth: 1,
+      borderColor: colors.border,
+      shadowColor: "#0F172A",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.04,
+      shadowRadius: 6,
+      elevation: 2,
+      marginBottom: 16,
+    },
+    cardSectionTitle: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.textSecondary,
+      textTransform: "uppercase",
+      letterSpacing: 0.5,
+      marginBottom: 6,
+    },
+    accountSummary: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingVertical: 4,
+    },
+    avatar: {
+      width: 42,
+      height: 42,
+      borderRadius: 21,
+      backgroundColor: colors.primaryLight,
+      justifyContent: "center",
+      alignItems: "center",
+      overflow: "hidden",
+    },
+    avatarImage: {
+      width: 42,
+      height: 42,
+      borderRadius: 21,
+    },
+    accountName: {
+      fontSize: 16,
+      fontWeight: "700",
+      color: colors.textPrimary,
+    },
+    accountEmail: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+    divider: {
+      height: 1,
+      backgroundColor: colors.border,
+      marginVertical: 14,
+    },
+    optionButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingVertical: 12,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+      gap: 12,
+    },
+    lastOptionButton: {
+      borderBottomWidth: 0,
+      paddingBottom: 4,
+    },
+    optionIconBox: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    optionText: {
+      flex: 1,
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.textPrimary,
+    },
+    optionSubtext: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+    secondaryButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      backgroundColor: colors.surface,
+      borderWidth: 1.5,
+      borderColor: colors.primary,
+      paddingVertical: 13,
+      borderRadius: 12,
+    },
+    secondaryButtonText: {
+      color: colors.primary,
+      fontSize: 15,
+      fontWeight: "600",
+    },
+  });
+}
