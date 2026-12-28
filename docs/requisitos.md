@@ -32,7 +32,7 @@ Tutores de animais domésticos — especificamente **cães e gatos** — que bus
   4. Antes do envio, o telefone é sanitizado para conter apenas dígitos numéricos, persistido via API e exibida confirmação visual.
 - **Fluxos Alternativos:**
   - **FA01 — E-mail ou CPF já cadastrado:** a API retorna erro de duplicidade e o sistema alerta o usuário.
-  - **FA02 — CPF inválido, e-mail inválido ou senha fora da política:** o sistema destaca os campos com borda de erro, exibe mensagem inline (ex.: *"CPF inválido. Verifique os 11 dígitos."*) e impede o envio.
+  - **FA02 — CPF inválido, e-mail inválido ou senha fora da política:** o sistema destaca os campos apenas com borda de erro (`colors.danger`, `1.5px`, sem preenchimento de fundo), exibe mensagem inline alinhada à esquerda com ícone `alert-circle-outline` (`MensagemErroCampo`) e impede o envio.
 
 ---
 
@@ -49,7 +49,7 @@ Tutores de animais domésticos — especificamente **cães e gatos** — que bus
   4. Caso o `access_token` expire durante o uso (**HTTP 401**), o cliente aciona automaticamente `POST /refresh`, renova os tokens e repete a requisição original sem interromper o usuário (evitando chamadas simultâneas duplicadas).
   5. Ao acionar **"Sair"** no rodapé do menu lateral, o cliente chama `POST /logout` para limpar os cookies no servidor e remove os dados locais da sessão (incluindo os tokens no `expo-secure-store` no Mobile).
 - **Fluxos Alternativos:**
-  - **FA01 — Credenciais inválidas:** o sistema exibe mensagem de erro de autenticação (`HTTP 401`).
+  - **FA01 — Credenciais inválidas:** o sistema exibe mensagem de erro de autenticação (`HTTP 401`) utilizando `MensagemErroCampo`.
   - **FA02 — Refresh token inválido ou expirado:** se `POST /refresh` falhar (`HTTP 401`/`403`), o servidor limpa os cookies e o cliente encerra a sessão, redirecionando automaticamente para o login.
   - **FA03 — Acesso negado a recurso de terceiros (`HTTP 403`):** a API bloqueia a operação via proteção anti-IDOR sem encerrar a sessão ativa do usuário.
 
@@ -66,7 +66,7 @@ Tutores de animais domésticos — especificamente **cães e gatos** — que bus
   2. Informa os dados do animal utilizando seletores segmentados para espécie e sexo, além de campo numérico decimal para peso.
   3. O sistema valida os campos obrigatórios no frontend e backend, normaliza o peso (RN 03), persiste via API e exibe *"Pet cadastrado com sucesso!"*.
 - **Fluxos Alternativos:**
-  - **FA01 — Nome, espécie ou sexo ausentes:** o sistema destaca os campos faltantes com borda de erro e exibe modal de alerta.
+  - **FA01 — Nome, espécie ou sexo ausentes:** o sistema destaca os campos faltantes com borda de erro (`colors.danger`, sem preenchimento de fundo) e exibe modal de alerta.
 
 ---
 
@@ -83,7 +83,7 @@ Tutores de animais domésticos — especificamente **cães e gatos** — que bus
   4. O sistema persiste os dados e exibe *"Vacina criada com sucesso!"*.
 - **Fluxos Alternativos:**
   - **FA01 — Nenhum pet cadastrado:** o sistema exibe aviso e atalho direto para cadastrar um novo pet.
-  - **FA02 — Dados obrigatórios ausentes:** o sistema exibe mensagens de validação por campo.
+  - **FA02 — Dados obrigatórios ausentes:** o sistema destaca os campos faltantes com borda de erro e exibe mensagens de validação alinhadas à esquerda com ícone (`MensagemErroCampo`).
 
 ---
 
@@ -117,7 +117,7 @@ Tutores de animais domésticos — especificamente **cães e gatos** — que bus
 ---
 
 ### RF 07 — Configurações e Perfil do Usuário
-- **Descrição:** Permitir ao usuário visualizar e atualizar seus dados cadastrais (nome, e-mail, telefone mascarado, CPF e nova senha opcional) ou excluir sua conta.
+- **Descrição:** Permitir ao usuário visualizar e atualizar seus dados cadastrais (nome, e-mail, telefone mascarado, CPF e nova senha opcional), ajustar preferências de aparência e acessibilidade (RF 08) ou excluir sua conta.
 - **Ator:** Usuário (Tutor).
 - **Pré-condições:** Usuário autenticado (RF 02).
 - **Pós-condições:** Dados cadastrais atualizados localmente e no banco de dados com feedback visual padronizado.
@@ -125,6 +125,22 @@ Tutores de animais domésticos — especificamente **cães e gatos** — que bus
   1. O usuário seleciona **"Configurações"** na barra lateral e acessa **"Alterar dados"**.
   2. Atualiza seus dados cadastrais (com máscara automática de telefone) e confirma o salvamento.
   3. O sistema envia apenas os dígitos numéricos do telefone, atualiza o contexto global e exibe *"Dados do usuário atualizados com sucesso!"*.
+
+---
+
+### RF 08 — Preferências de Aparência e Acessibilidade
+- **Descrição:** Permitir que o usuário personalize a interface do SauPet de acordo com suas necessidades visuais (tanto antes quanto após o login), com persistência automática local.
+- **Ator:** Usuário (Tutor — autenticado ou não autenticado).
+- **Pré-condições:** Nenhuma (disponível nas telas `Login`, `Cadastro` e `TelaConfiguracao`).
+- **Pós-condições:** Preferências aplicadas imediatamente em toda a interface e salvas localmente via `AsyncStorage`.
+- **Opções Disponíveis:**
+  - **Tema:** *Claro*, *Escuro* ou *Sistema* (acompanha o padrão do dispositivo).
+  - **Daltonismo:** *Padrão* (cores originais), *Vermelho / Verde* (deuteranomalia/deuteranopia e protanomalia/protanopia) e *Azul / Amarelo* (tritanomalia/tritanopia), com prévia visual das cores de status.
+  - **Alto Contraste:** interruptor (*Switch*) que reforça o contraste de fundos (branco/preto puros), textos e bordas para baixa visão e acromatopsia, respeitando o tema e o modo de daltonismo ativos.
+  - **Tamanho da Fonte:** *Normal* (100%), *Grande* (115%) e *Extra grande* (130%), escalando tipografia e espaçamentos de linha globalmente.
+- **Fluxo Principal:**
+  1. Em **Configurações**, o usuário ajusta as opções na seção **"Aparência e Acessibilidade"**; nas telas de **Login** e **Cadastro**, utiliza a barra superior (`BarraAcessibilidadeAuth`) com botão de **Sol/Lua** (troca rápida claro/escuro) e ícone de **Acessibilidade** (modal com daltonismo, alto contraste e fonte).
+  2. O `ThemeContext` recalcula cores e escala de fonte em tempo real e persiste as escolhas no `AsyncStorage`.
 
 ---
 
@@ -143,10 +159,9 @@ Tutores de animais domésticos — especificamente **cães e gatos** — que bus
 
 ## 4. Requisitos Não Funcionais
 
-- **RNF 01 — Compatibilidade Multiplataforma e Layout Adaptativo:** A aplicação deve operar de maneira responsiva em smartphones Android/iOS, tablets/iPads e navegadores desktop a partir de uma única base React Native / Expo. Em telas largas ($\geq 1024\text{px}$), a navegação lateral permanece fixa à esquerda e o conteúdo é centralizado (`maxWidth: 860`); em telas menores ($< 1024\text{px}$), o menu recolhe-se automaticamente em drawer acessível via botão hambúrguer.
-- **RNF 02 — Padronização Visual (Design System):** Toda a interface deve seguir a identidade visual coesa definida centralmente em `src/estilos/cores.ts` (`COLORS`), utilizando ícones das bibliotecas `Ionicons` e `Feather`, além de componentes visuais padronizados.
-- **RNF 03 — Usabilidade e Feedback Claro:** Nenhuma ação crítica ou de confirmação deve utilizar alertas nativos bloqueantes do navegador (`window.alert`). Todas as confirmações de sucesso, validações e alertas de exclusão devem utilizar o modal próprio (`ModalFeedback`) com linguagem clara e objetiva.
-- **RNF 04 — Manutenibilidade e Componentização:** O código-fonte deve ser escrito em TypeScript, isolando componentes reutilizáveis (`LayoutPrincipal`, `MenuLateral`, `SeletorData`, `ModalFeedback`) para evitar duplicação de estrutura entre telas.
-- **RNF 05 — Segurança de Autenticação, Senhas e API:** Todas as rotas privadas da API devem exigir autenticação via JSON Web Token (JWT), utilizando `access_token` de curta duração (**15 minutos**) e `refresh_token` (**7 dias**) assinados com segredos distintos (`JWT_SECRET` e `JWT_REFRESH_SECRET`, mínimo de 32 caracteres em produção). É proibido armazenar tokens JWT em `localStorage` ou `AsyncStorage`: na **Web**, os tokens trafegam exclusivamente em cookies `HttpOnly` com `SameSite=Lax` (e `Secure` em produção, exigindo CORS com `credentials: true`); no **Mobile (Android/iOS)**, são persistidos no cofre criptografado do sistema via `expo-secure-store`. O middleware de autenticação retorna `HTTP 401` para token ausente ou expirado e `HTTP 403` apenas para violações de autorização (anti-IDOR). As senhas são armazenadas exclusivamente como hashes `bcrypt` após aprovação em política de senha forte (mínimo de 12 caracteres, maiúscula, minúscula, número e caractere especial). Endpoints sensíveis (cadastro, login, renovação de sessão e upload) contam com proteção contra abuso via *rate limiting* (`express-rate-limit`), retornando `HTTP 429` quando o limite é excedido.
+- **RNF 01 — Compatibilidade Multiplataforma e Layout Adaptativo:** A aplicação deve operar de maneira responsiva em smartphones Android/iOS, tablets/iPads e navegadores desktop a partir de uma única base React Native / Expo. Em telas largas ($\geq 1024\text{px}$), a navegação lateral permanece fixa à esquerda e o conteúdo é centralizado (`maxWidth: 860`); em telas menores ($< 1024\text{px}$), o menu recolhe-se automaticamente em drawer acessível via botão hambúrguer. Componentes de seleção e formulários utilizam quebra de linha responsiva (`flexWrap`) para evitar cortes em telas estreitas (ex.: `375px`).
+- **RNF 02 — Padronização Visual e Tematização (Design System):** Toda a interface segue a identidade visual definida centralmente em `src/estilos/cores.ts` (`COLORS`, `getThemeColors(isDark, colorBlindMode, highContrast)` e `FONT_SCALE_MULTIPLIERS`), gerenciada pelo `ThemeContext`, utilizando ícones das bibliotecas `Ionicons` e `Feather` e estilos dinâmicos via `createStyles(colors, fontScale)`.
+- **RNF 03 — Usabilidade, Acessibilidade e Feedback Claro:** Nenhuma ação crítica ou de confirmação utiliza alertas nativos bloqueantes do navegador (`window.alert`). Confirmações, alertas e exclusões utilizam `ModalFeedback`; erros de formulário seguem padrão único acessível via `MensagemErroCampo` (borda `colors.danger` sem fundo colorido, ícone `alert-circle-outline`, alinhamento à esquerda e `accessibilityRole="alert"`). Controles interativos de acessibilidade definem `accessibilityRole`, `accessibilityLabel` e `accessibilityState`.
+- **RNF 04 — Manutenibilidade e Componentização:** O código-fonte é escrito em TypeScript, isolando componentes reutilizáveis (`LayoutPrincipal`, `MenuLateral`, `SeletorData`, `ModalFeedback`, `BarraAcessibilidadeAuth`, `MensagemErroCampo`) para evitar duplicação de estrutura entre telas.
+- **RNF 05 — Segurança de Autenticação, Senhas e API:** Todas as rotas privadas da API exigem autenticação via JSON Web Token (JWT), utilizando `access_token` de curta duração (**15 minutos**) e `refresh_token` (**7 dias**) assinados com segredos distintos (`JWT_SECRET` e `JWT_REFRESH_SECRET`, mínimo de 32 caracteres em produção). É proibido armazenar tokens JWT em `localStorage` ou `AsyncStorage`: na **Web**, os tokens trafegam exclusivamente em cookies `HttpOnly` com `SameSite=Lax` (e `Secure` em produção, exigindo CORS com `credentials: true`); no **Mobile (Android/iOS)**, são persistidos no cofre criptografado do sistema via `expo-secure-store`. O `AsyncStorage` é utilizado exclusivamente para preferências não sensíveis de interface (tema, daltonismo, alto contraste e escala de fonte). O middleware de autenticação retorna `HTTP 401` para token ausente ou expirado e `HTTP 403` apenas para violações de autorização (anti-IDOR). As senhas são armazenadas exclusivamente como hashes `bcrypt` após aprovação em política de senha forte (mínimo de 12 caracteres, maiúscula, minúscula, número e caractere especial). Endpoints sensíveis (cadastro, login, renovação de sessão e upload) contam com proteção contra abuso via *rate limiting* (`express-rate-limit`), retornando `HTTP 429` quando o limite é excedido.
 - **RNF 06 — Testabilidade e Qualidade (E2E):** Os fluxos críticos da interface web são validados por testes automatizados ponta a ponta (E2E) com **Playwright** (TypeScript), configurados em `playwright.config.ts` e localizados em `tests/`: `cadastro.spec.ts`, `login.spec.ts`, `pets.spec.ts`, `vacinas.spec.ts` e `exclusao-conta.spec.ts`. A suíte executa sequencialmente (`workers: 1`, `fullyParallel: false`) para respeitar o *rate limiting* da API e carrega credenciais de teste via `.env` (`dotenv`, com `TEST_EMAIL` e `TEST_PASSWORD`; senhas com `#` devem ser definidas entre aspas).
-
