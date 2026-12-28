@@ -72,20 +72,22 @@ export function BarraAcessibilidadeAuth() {
 
   return (
     <>
-      <View style={styles.topBar}>
+      <View style={styles.pillContainer}>
         <TouchableOpacity
           onPress={() => setModalVisible(true)}
           accessibilityRole="button"
           accessibilityLabel="Abrir opções de acessibilidade"
-          style={styles.iconButton}
+          style={styles.pillButton}
           activeOpacity={0.75}
         >
           <Ionicons
             name="accessibility-outline"
-            size={22}
+            size={20}
             color={colors.textPrimary}
           />
         </TouchableOpacity>
+
+        <View style={styles.pillDivider} />
 
         <TouchableOpacity
           onPress={toggleTheme}
@@ -93,12 +95,12 @@ export function BarraAcessibilidadeAuth() {
           accessibilityLabel={
             isDark ? "Mudar para modo claro" : "Mudar para modo escuro"
           }
-          style={styles.iconButton}
+          style={styles.pillButton}
           activeOpacity={0.75}
         >
           <Ionicons
             name={isDark ? "sunny-outline" : "moon-outline"}
-            size={22}
+            size={20}
             color={colors.textPrimary}
           />
         </TouchableOpacity>
@@ -261,30 +263,29 @@ function createStyles(colors: ThemeColors, fontScale: number) {
   const fs = (size: number) => Math.round(size * fontScale);
 
   return StyleSheet.create({
-    topBar: {
-      width: "100%",
-      maxWidth: 460,
-      alignSelf: "center",
+    pillContainer: {
+      alignSelf: "flex-end",
       flexDirection: "row",
       alignItems: "center",
-      justifyContent: "space-between",
-      paddingTop: Platform.OS === "web" ? 4 : 8,
-      marginBottom: 14,
-    },
-    iconButton: {
-      width: 42,
-      height: 42,
-      borderRadius: 21,
-      backgroundColor: colors.surface,
+      backgroundColor: colors.bg,
       borderWidth: 1,
       borderColor: colors.border,
+      borderRadius: 999,
+      paddingHorizontal: 4,
+      paddingVertical: 2,
+      marginBottom: 6,
+    },
+    pillButton: {
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 999,
       alignItems: "center",
       justifyContent: "center",
-      shadowColor: "#0F172A",
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.05,
-      shadowRadius: 4,
-      elevation: 2,
+    },
+    pillDivider: {
+      width: 1,
+      height: 18,
+      backgroundColor: colors.border,
     },
     modalOverlay: {
       flex: 1,

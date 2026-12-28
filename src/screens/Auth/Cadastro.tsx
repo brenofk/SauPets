@@ -167,8 +167,6 @@ export default function Cadastro({ navigation }: any) {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <BarraAcessibilidadeAuth />
-
         <View style={styles.logoContainer}>
           <Feather name="heart" size={50} color={colors.primary} />
           <Text style={styles.appName}>SauPet</Text>
@@ -178,6 +176,7 @@ export default function Cadastro({ navigation }: any) {
         </View>
 
         <View style={styles.card}>
+          <BarraAcessibilidadeAuth />
           <Text style={styles.title}>Criar Conta</Text>
           <Text style={styles.subtitle}>Preencha os seus dados para começar</Text>
 

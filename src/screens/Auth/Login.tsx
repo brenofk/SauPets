@@ -91,8 +91,6 @@ export default function Login() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <BarraAcessibilidadeAuth />
-
         <View style={styles.logoContainer}>
         <Feather name="heart" size={50} color={colors.primary} />
         <Text style={styles.appName}>SauPet</Text>
@@ -102,6 +100,7 @@ export default function Login() {
       </View>
 
       <View style={styles.card}>
+        <BarraAcessibilidadeAuth />
         <Text style={styles.title}>Entrar</Text>
         <Text style={styles.description}>
           Acesse sua conta para cuidar dos seus pets
