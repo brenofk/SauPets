@@ -12,7 +12,9 @@ O **SauPet** adota uma arquitetura cliente-servidor desacoplada, onde um único 
 flowchart LR
     subgraph Client ["Frontend Multiplataforma (Expo / React Native)"]
         UI["Telas & LayoutPrincipal"]
+        THEME["ThemeContext (Tema, Daltonismo, Alto Contraste e Fonte via AsyncStorage)"]
         CTX["AuthContext (Cookies HttpOnly na Web / SecureStore no Mobile)"]
+        UI --> THEME
         UI --> CTX
     end
 
@@ -41,6 +43,7 @@ flowchart LR
 | :--- | :--- |
 | **Frontend Multiplataforma** | React Native com Expo (Android, iOS e React Native Web) |
 | **Armazenamento Seguro (Mobile)** | `expo-secure-store` (cofre criptografado nativo para tokens JWT) |
+| **Preferências de UI/Acessibilidade** | `@react-native-async-storage/async-storage` (apenas tema, daltonismo, contraste e fonte) |
 | **Linguagem** | TypeScript / JavaScript (ES6+) |
 | **Navegação** | React Navigation (`@react-navigation/native-stack`) |
 | **Ícones e Gráficos Vetoriais** | `@expo/vector-icons` (`Ionicons` / `Feather`) e `react-native-svg` |
@@ -67,16 +70,17 @@ SauPets/
 │  ├─ requisitos.md        # Requisitos funcionais, não funcionais e regras de negócio
 │  └─ arquitetura.md       # Arquitetura, ADRs, DER e contratos da API
 ├─ src/
-│  ├─ components/          # LayoutPrincipal, MenuLateral, SeletorData, ModalFeedback
+│  ├─ components/          # LayoutPrincipal, MenuLateral, SeletorData, ModalFeedback,
+│  │                       # BarraAcessibilidadeAuth e MensagemErroCampo
 │  ├─ screens/
 │  │  ├─ Auth/             # Login e Cadastro
 │  │  ├─ Main/             # Dashboard, TelaConfiguracao e TelaAlterarInfoUser
 │  │  └─ Pets/             # TelaCadastroPet e TelaCadastroVacinas
-│  ├─ contexts/            # AuthContext (sessão global, refresh automático e wrapper authFetch)
+│  ├─ contexts/            # AuthContext (sessão/authFetch) e ThemeContext (acessibilidade global)
 │  ├─ utils/
 │  │  └─ tokenStorage.ts   # Persistência criptografada de tokens no Mobile (expo-secure-store)
 │  ├─ routes/              # AppRoutes.tsx (pilhas pública e privada)
-│  ├─ estilos/             # Paleta de cores centralizada (cores.ts)
+│  ├─ estilos/             # Paletas (claro/escuro, daltonismo, alto contraste) e escalas de fonte (cores.ts)
 │  └─ config/              # Configurações de ambiente e API_URL (config.ts)
 ├─ package.json
 └─ README.md
@@ -120,6 +124,16 @@ SauPets/
 - **Contexto:** Armazenar um único JWT de longa duração (7 dias) em `localStorage` (Web) ou `AsyncStorage` (Mobile) expunha a sessão a ataques XSS na Web e ao armazenamento em texto simples em dispositivos móveis.
 - **Decisão:** Migrar para um par de tokens JWT *stateless* com segredos distintos (`JWT_SECRET` e `JWT_REFRESH_SECRET`): `access_token` curto (**15 minutos**) e `refresh_token` (**7 dias**). Na **Web**, os tokens trafegam exclusivamente via cookies `HttpOnly` (`SameSite=Lax`, `Secure` em produção, cookie de refresh restrito a `path: "/refresh"`). No **Mobile**, os tokens são persistidos no cofre criptografado via `expo-secure-store` (`src/utils/tokenStorage.ts`) e enviados via header `Authorization: Bearer`. O `authFetch` realiza renovação automática transparente em respostas `HTTP 401` (mantendo a sessão ativa em `HTTP 403` anti-IDOR).
 - **Consequência:** Eliminação do armazenamento de JWT em `localStorage`/`AsyncStorage`, mitigação de XSS e redução da janela de exposição de tokens comprometidos. No backend, exige `cookie-parser`, CORS com `credentials: true` e a variável de ambiente `JWT_REFRESH_SECRET` (mínimo de 32 caracteres em produção). Não há alteração no schema do banco de dados.
+
+### ADR 08 — Sistema Global de Acessibilidade e Temas (`ThemeContext.tsx` e `BarraAcessibilidadeAuth.tsx`)
+- **Contexto:** Usuários com daltonismo, baixa visão, acromatopsia ou sensibilidade à luz precisavam de adaptações visuais tanto nas telas internas quanto antes do login, sem afetar a segurança de sessão.
+- **Decisão:** Centralizar **Tema** (*Claro/Escuro/Sistema*), **Daltonismo** (*Padrão*, *Vermelho / Verde*, *Azul / Amarelo*), **Alto Contraste** (camada sobreposta em `getThemeColors`) e **Tamanho da Fonte** (*Normal* 1x, *Grande* 1.15x, *Extra grande* 1.3x) em `ThemeContext.tsx`, persistindo apenas essas preferências não sensíveis no `AsyncStorage`. As telas e componentes consomem `createStyles(colors, fontScale)` com o helper `fs(size)`. Para as telas públicas (`Login` e `Cadastro`), criou-se o componente reutilizável `BarraAcessibilidadeAuth.tsx` com alternância rápida claro/escuro e modal de acessibilidade.
+- **Consequência:** Adaptação visual imediata e consistente em todo o aplicativo sem duplicação de código nem alteração na lógica de autenticação ou backend.
+
+### ADR 09 — Padronização Acessível de Erros de Formulário (`MensagemErroCampo.tsx`)
+- **Contexto:** Diferentes telas adotavam padrões inconsistentes para indicar erros (ex.: fundo `dangerLight` preenchido no Cadastro vs. apenas borda e texto centralizado no Login), reduzindo a legibilidade em modos de acessibilidade e dificultando a leitura visual rápida.
+- **Decisão:** Remover os fundos `colors.dangerLight` dos campos com erro e adotar exclusivamente borda `colors.danger` (`borderWidth: 1.5`), combinada ao componente reutilizável `MensagemErroCampo.tsx` (ícone `alert-circle-outline` + texto alinhado à esquerda com `accessibilityRole="alert"`).
+- **Consequência:** Formulários mais limpos, melhor contraste em todos os temas/modos de acessibilidade e avisos que não dependem apenas de cor.
 
 ---
 
@@ -222,5 +236,5 @@ Exceto pelas rotas públicas de cadastro, login, renovação de sessão e logout
 | `DELETE` | `/vacinas/:id` | Exclui um registro vacinal. |
 
 ### 6.2 Fluxo de Navegação (`AppRoutes.tsx`)
-- **Pilha Pública (Usuário Deslogado):** restrita às telas `Login` e `Cadastro`, impedindo o acesso não autorizado às rotas internas.
+- **Pilha Pública (Usuário Deslogado):** restrita às telas `Login` e `Cadastro`, ambas com acesso à `BarraAcessibilidadeAuth` no topo e impedindo acesso não autorizado às rotas internas.
 - **Pilha Privada (Usuário Autenticado):** libera acesso ao `Dashboard` e às telas secundárias `TelaCadastroPet`, `TelaCadastroVacinas`, `TelaConfiguracao` e `TelaAlterarInfoUser`, todas encapsuladas no `LayoutPrincipal` com sidebar responsiva.
