@@ -7,6 +7,7 @@ import {
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
   ActivityIndicator,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
@@ -17,6 +18,7 @@ import { useTheme } from "../../contexts/ThemeContext";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../../routes/AppRoutes";
 import { ThemeColors } from "../../estilos/cores";
+import { BarraAcessibilidadeAuth } from "../../components/BarraAcessibilidadeAuth";
 
 type LoginScreenNavigationProp = NativeStackNavigationProp<
   RootStackParamList,
@@ -83,7 +85,14 @@ export default function Login() {
       style={styles.container}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <View style={styles.logoContainer}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContainer}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <BarraAcessibilidadeAuth />
+
+        <View style={styles.logoContainer}>
         <Feather name="heart" size={50} color={colors.primary} />
         <Text style={styles.appName}>SauPet</Text>
         <Text style={styles.subtitle}>
@@ -160,6 +169,7 @@ export default function Login() {
           </Text>
         </Text>
       </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -171,8 +181,12 @@ function createStyles(colors: ThemeColors, fontScale: number) {
     container: {
       flex: 1,
       backgroundColor: colors.bg,
+    },
+    scrollContainer: {
+      flexGrow: 1,
       justifyContent: "center",
       padding: 20,
+      paddingVertical: 24,
     },
     loaderContainer: {
       flex: 1,

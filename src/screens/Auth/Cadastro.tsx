@@ -15,6 +15,7 @@ import { API_URL } from "../../config/config";
 import { ThemeColors } from "../../estilos/cores";
 import { useTheme } from "../../contexts/ThemeContext";
 import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
+import { BarraAcessibilidadeAuth } from "../../components/BarraAcessibilidadeAuth";
 import { formatarTelefoneDdi } from "../../utils/formatadores";
 import {
   avaliarForcaSenha,
@@ -165,6 +166,8 @@ export default function Cadastro({ navigation }: any) {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        <BarraAcessibilidadeAuth />
+
         <View style={styles.logoContainer}>
           <Feather name="heart" size={50} color={colors.primary} />
           <Text style={styles.appName}>SauPet</Text>
