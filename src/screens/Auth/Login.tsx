@@ -19,6 +19,7 @@ import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../../routes/AppRoutes";
 import { ThemeColors } from "../../estilos/cores";
 import { BarraAcessibilidadeAuth } from "../../components/BarraAcessibilidadeAuth";
+import { MensagemErroCampo } from "../../components/MensagemErroCampo";
 
 type LoginScreenNavigationProp = NativeStackNavigationProp<
   RootStackParamList,
@@ -106,7 +107,7 @@ export default function Login() {
           Acesse sua conta para cuidar dos seus pets
         </Text>
 
-        <View style={[styles.inputContainer, emailError ? { borderColor: colors.danger } : null]}>
+        <View style={[styles.inputContainer, emailError ? styles.inputContainerError : null]}>
           <Feather name="mail" size={20} color={colors.textSecondary} style={styles.icon} />
           <TextInput
             style={styles.input}
@@ -118,9 +119,9 @@ export default function Login() {
             autoCapitalize="none"
           />
         </View>
-        {emailError ? <Text style={styles.errorText}>{emailError}</Text> : null}
+        <MensagemErroCampo mensagem={emailError} style={styles.fieldErrorSpacing} />
 
-        <View style={[styles.inputContainer, senhaError ? { borderColor: colors.danger } : null]}>
+        <View style={[styles.inputContainer, senhaError ? styles.inputContainerError : null]}>
           <Feather name="lock" size={20} color={colors.textSecondary} style={styles.icon} />
           <TextInput
             style={styles.input}
@@ -139,9 +140,9 @@ export default function Login() {
             />
           </TouchableOpacity>
         </View>
-        {senhaError ? <Text style={styles.errorText}>{senhaError}</Text> : null}
+        <MensagemErroCampo mensagem={senhaError} style={styles.fieldErrorSpacing} />
 
-        {loginError ? <Text style={styles.errorText}>{loginError}</Text> : null}
+        <MensagemErroCampo mensagem={loginError} />
 
         <TouchableOpacity>
           <Text style={styles.forgotText}>Esqueceu sua senha?</Text>
@@ -253,12 +254,12 @@ function createStyles(colors: ThemeColors, fontScale: number) {
     buttonText: { color: "#FFFFFF", fontSize: fs(16), fontWeight: "600" },
     registerText: { fontSize: fs(14), textAlign: "center", color: colors.textSecondary },
     registerLink: { color: colors.primary, fontWeight: "600" },
-    errorText: {
-      color: colors.danger,
-      fontSize: fs(12),
-      marginBottom: 8,
-      marginLeft: 4,
-      textAlign: "center",
+    inputContainerError: {
+      borderColor: colors.danger,
+      borderWidth: 1.5,
+    },
+    fieldErrorSpacing: {
+      marginTop: -6,
     },
   });
 }

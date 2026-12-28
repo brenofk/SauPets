@@ -459,7 +459,7 @@ function createStyles(colors: ThemeColors, fontScale: number) {
     },
     inputError: {
       borderColor: colors.danger,
-      backgroundColor: colors.dangerLight,
+      borderWidth: 1.5,
     },
     optionsRow: {
       flexDirection: "row",

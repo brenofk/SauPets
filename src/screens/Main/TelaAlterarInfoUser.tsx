@@ -21,6 +21,7 @@ import { API_URL } from "../../config/config";
 import { ThemeColors } from "../../estilos/cores";
 import ModalFeedback from "../../components/ModalFeedback";
 import { LayoutPrincipal } from "../../components/LayoutPrincipal";
+import { MensagemErroCampo } from "../../components/MensagemErroCampo";
 import { SeletorFoto } from "../../components/SeletorFoto";
 import { fazerUploadFoto } from "../../utils/uploadFoto";
 import { formatarTelefoneDdi } from "../../utils/formatadores";
@@ -366,11 +367,7 @@ export default function TelaAlterarInfoUser() {
             keyboardType="number-pad"
           />
 
-          {mensagemErro ? (
-            <View style={styles.erroBox}>
-              <Text style={styles.erro}>{mensagemErro}</Text>
-            </View>
-          ) : null}
+          <MensagemErroCampo mensagem={mensagemErro} />
 
           <TouchableOpacity
             style={[styles.botaoSalvar, loading && { opacity: 0.7 }]}
@@ -480,7 +477,7 @@ function createStyles(colors: ThemeColors, fontScale: number) {
     },
     inputError: {
       borderColor: colors.danger,
-      backgroundColor: colors.dangerLight,
+      borderWidth: 1.5,
     },
     passwordContainer: {
       flexDirection: "row",
@@ -520,18 +517,6 @@ function createStyles(colors: ThemeColors, fontScale: number) {
     checklistItem: {
       fontSize: fs(12),
       marginBottom: 2,
-    },
-    erroBox: {
-      backgroundColor: colors.dangerLight,
-      borderRadius: 10,
-      padding: 10,
-      marginBottom: 12,
-    },
-    erro: {
-      color: colors.danger,
-      fontSize: fs(13),
-      fontWeight: "500",
-      textAlign: "center",
     },
     botaoSalvar: {
       width: "100%",

@@ -16,6 +16,7 @@ import { ThemeColors } from "../../estilos/cores";
 import { useTheme } from "../../contexts/ThemeContext";
 import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
 import { BarraAcessibilidadeAuth } from "../../components/BarraAcessibilidadeAuth";
+import { MensagemErroCampo } from "../../components/MensagemErroCampo";
 import { formatarTelefoneDdi } from "../../utils/formatadores";
 import {
   avaliarForcaSenha,
@@ -150,7 +151,7 @@ export default function Cadastro({ navigation }: any) {
       return {
         ...styles.input,
         borderColor: colors.danger,
-        backgroundColor: colors.dangerLight,
+        borderWidth: 1.5,
       };
     }
     return styles.input;
@@ -212,7 +213,7 @@ export default function Cadastro({ navigation }: any) {
             keyboardType="email-address"
             autoCapitalize="none"
           />
-          {erroEmail ? <Text style={styles.fieldError}>{erroEmail}</Text> : null}
+          <MensagemErroCampo mensagem={erroEmail} style={{ marginTop: -6 }} />
 
           <Text style={styles.label}>Telefone</Text>
           <TextInput
@@ -296,7 +297,7 @@ export default function Cadastro({ navigation }: any) {
             </TouchableOpacity>
           </View>
 
-          {mensagemErro ? <Text style={styles.erro}>{mensagemErro}</Text> : null}
+          <MensagemErroCampo mensagem={mensagemErro} />
 
           <TouchableOpacity style={styles.button} onPress={handleCadastro} disabled={loading}>
             {loading ? (

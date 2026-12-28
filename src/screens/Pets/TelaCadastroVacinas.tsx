@@ -24,6 +24,7 @@ import { ThemeColors } from "../../estilos/cores";
 import { SeletorData } from "../../components/SeletorData";
 import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
 import { LayoutPrincipal } from "../../components/LayoutPrincipal";
+import { MensagemErroCampo } from "../../components/MensagemErroCampo";
 import { validarOrdemDatasVacina } from "../../utils/validacoes";
 import { agendarLembretesVacina } from "../../services/notificacoes";
 
@@ -366,7 +367,10 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
                   </TouchableOpacity>
                 </View>
               )}
-              {erros.pet && <Text style={styles.erroTexto}>{erros.pet}</Text>}
+              <MensagemErroCampo
+                mensagem={erros.pet}
+                style={{ marginTop: -8, marginBottom: 12 }}
+              />
 
               <Text style={styles.label}>
                 Nome da vacina <Text style={styles.required}>*</Text>
@@ -381,9 +385,10 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
                   limparErro("vacina");
                 }}
               />
-              {erros.vacina && (
-                <Text style={styles.erroTexto}>{erros.vacina}</Text>
-              )}
+              <MensagemErroCampo
+                mensagem={erros.vacina}
+                style={{ marginTop: -8, marginBottom: 12 }}
+              />
 
               <Text style={styles.label}>
                 Data de aplicação <Text style={styles.required}>*</Text>
@@ -398,7 +403,10 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
                 temErro={Boolean(erros.data)}
                 containerStyle={{ marginBottom: 14 }}
               />
-              {erros.data && <Text style={styles.erroTexto}>{erros.data}</Text>}
+              <MensagemErroCampo
+                mensagem={erros.data}
+                style={{ marginTop: -8, marginBottom: 12 }}
+              />
 
               <Text style={styles.label}>
                 Data de reforço <Text style={styles.optional}>(opcional)</Text>
@@ -997,14 +1005,7 @@ function createStyles(colors: ThemeColors, fontScale: number) {
     },
     inputError: {
       borderColor: colors.danger,
-      backgroundColor: colors.dangerLight,
-    },
-    erroTexto: {
-      color: colors.danger,
-      fontSize: fs(12),
-      marginTop: -8,
-      marginBottom: 12,
-      fontWeight: "500",
+      borderWidth: 1.5,
     },
     primaryButton: {
       flexDirection: "row",
