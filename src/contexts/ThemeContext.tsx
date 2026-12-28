@@ -13,14 +13,17 @@ interface ThemeContextData {
   preference: ThemePreference;
   isDark: boolean;
   colorBlindMode: ColorBlindMode;
+  highContrast: boolean;
   colors: ThemeColors;
   setPreference: (pref: ThemePreference) => void;
   setColorBlindMode: (mode: ColorBlindMode) => void;
+  setHighContrast: (enabled: boolean) => void;
   toggleTheme: () => void;
 }
 
 const STORAGE_KEY = "@saupet:theme_preference";
 const COLOR_BLIND_STORAGE_KEY = "@saupet:color_blind_mode";
+const HIGH_CONTRAST_STORAGE_KEY = "@saupet:high_contrast";
 
 const ThemeContext = createContext<ThemeContextData>({} as ThemeContextData);
 
@@ -31,6 +34,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
   const [preference, setPreferenceState] = useState<ThemePreference>("system");
   const [colorBlindMode, setColorBlindModeState] =
     useState<ColorBlindMode>("none");
+  const [highContrast, setHighContrastState] = useState<boolean>(false);
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY).then((saved) => {
@@ -48,6 +52,12 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
         setColorBlindModeState(saved);
       }
     });
+
+    AsyncStorage.getItem(HIGH_CONTRAST_STORAGE_KEY).then((saved) => {
+      if (saved === "true" || saved === "false") {
+        setHighContrastState(saved === "true");
+      }
+    });
   }, []);
 
   const setPreference = (pref: ThemePreference) => {
@@ -60,6 +70,13 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
     AsyncStorage.setItem(COLOR_BLIND_STORAGE_KEY, mode).catch(() => {});
   };
 
+  const setHighContrast = (enabled: boolean) => {
+    setHighContrastState(enabled);
+    AsyncStorage.setItem(HIGH_CONTRAST_STORAGE_KEY, String(enabled)).catch(
+      () => {}
+    );
+  };
+
   const isDark =
     preference === "dark" ||
     (preference === "system" && systemScheme === "dark");
@@ -68,7 +85,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
     setPreference(isDark ? "light" : "dark");
   };
 
-  const colors = getThemeColors(isDark, colorBlindMode);
+  const colors = getThemeColors(isDark, colorBlindMode, highContrast);
 
   return (
     <ThemeContext.Provider
@@ -76,9 +93,11 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
         preference,
         isDark,
         colorBlindMode,
+        highContrast,
         colors,
         setPreference,
         setColorBlindMode,
+        setHighContrast,
         toggleTheme,
       }}
     >

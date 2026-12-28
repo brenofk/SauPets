@@ -40,8 +40,15 @@ export default function TelaConfiguracao() {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<ConfigRouteProp>();
   const { user, signOut, authFetch } = useContext(AuthContext);
-  const { colors, preference, setPreference, colorBlindMode, setColorBlindMode } =
-    useTheme();
+  const {
+    colors,
+    preference,
+    setPreference,
+    colorBlindMode,
+    setColorBlindMode,
+    highContrast,
+    setHighContrast,
+  } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [excluindo, setExcluindo] = useState(false);
   const [lembretesAtivos, setLembretesAtivosState] = useState(true);
@@ -290,7 +297,7 @@ export default function TelaConfiguracao() {
                     { id: "dark", label: "Escuro", icon: "moon-outline" },
                     {
                       id: "system",
-                      label: "Automático",
+                      label: "Sistema",
                       icon: "phone-portrait-outline",
                     },
                   ] as {
@@ -396,6 +403,45 @@ export default function TelaConfiguracao() {
                     </TouchableOpacity>
                   );
                 })}
+              </View>
+
+              <Text style={[styles.subSectionLabel, { marginTop: 14 }]}>
+                Contraste
+              </Text>
+              <View style={styles.highContrastRow}>
+                <View
+                  style={[
+                    styles.optionIconBox,
+                    { backgroundColor: colors.primaryLight },
+                  ]}
+                >
+                  <Ionicons
+                    name="contrast-outline"
+                    size={20}
+                    color={colors.primary}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.optionText}>Alto contraste</Text>
+                  <Text style={styles.optionSubtext}>
+                    Aumenta o contraste de fundos, textos e bordas para
+                    facilitar a leitura
+                  </Text>
+                </View>
+                <Switch
+                  value={highContrast}
+                  onValueChange={setHighContrast}
+                  accessibilityRole="switch"
+                  accessibilityLabel="Ativar alto contraste"
+                  accessibilityState={{ checked: highContrast }}
+                  trackColor={{
+                    false: colors.border,
+                    true: colors.primaryLight,
+                  }}
+                  thumbColor={
+                    highContrast ? colors.primary : colors.textSecondary
+                  }
+                />
               </View>
 
               <Text style={[styles.subSectionLabel, { marginTop: 14 }]}>
@@ -718,16 +764,18 @@ function createStyles(colors: ThemeColors) {
     },
     themeRow: {
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: 8,
     },
     themeChip: {
       flex: 1,
+      minWidth: 96,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
       gap: 6,
       paddingVertical: 10,
-      paddingHorizontal: 8,
+      paddingHorizontal: 6,
       borderRadius: 10,
       borderWidth: 1.5,
       borderColor: colors.border,
@@ -775,6 +823,17 @@ function createStyles(colors: ThemeColors) {
       fontSize: 12,
       color: colors.textSecondary,
       marginTop: 2,
+    },
+    highContrastRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingVertical: 10,
+      paddingHorizontal: 12,
+      borderRadius: 12,
+      borderWidth: 1.5,
+      borderColor: colors.border,
+      backgroundColor: colors.bg,
     },
     previewRow: {
       flexDirection: "row",
