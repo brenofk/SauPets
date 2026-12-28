@@ -20,9 +20,9 @@ import {
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../../routes/AppRoutes";
 import { AuthContext } from "../../contexts/AuthContext";
-import { useTheme } from "../../contexts/ThemeContext";
+import { useTheme, ThemePreference } from "../../contexts/ThemeContext";
 import { API_URL } from "../../config/config";
-import { ThemeColors } from "../../estilos/cores";
+import { ColorBlindMode, ThemeColors } from "../../estilos/cores";
 import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
 import { LayoutPrincipal } from "../../components/LayoutPrincipal";
 import {
@@ -40,7 +40,8 @@ export default function TelaConfiguracao() {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<ConfigRouteProp>();
   const { user, signOut, authFetch } = useContext(AuthContext);
-  const { colors } = useTheme();
+  const { colors, preference, setPreference, colorBlindMode, setColorBlindMode } =
+    useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [excluindo, setExcluindo] = useState(false);
   const [lembretesAtivos, setLembretesAtivosState] = useState(true);
@@ -264,6 +265,189 @@ export default function TelaConfiguracao() {
                   />
                 </TouchableOpacity>
               )}
+            </View>
+
+            {/* Card Aparência e Acessibilidade */}
+            <View style={styles.card}>
+              <View style={styles.sectionHeaderRow}>
+                <Ionicons
+                  name="accessibility-outline"
+                  size={18}
+                  color={colors.primary}
+                />
+                <Text
+                  style={[styles.cardSectionTitle, { marginBottom: 0 }]}
+                >
+                  Aparência e Acessibilidade
+                </Text>
+              </View>
+
+              <Text style={styles.subSectionLabel}>Tema</Text>
+              <View style={styles.themeRow}>
+                {(
+                  [
+                    { id: "light", label: "Claro", icon: "sunny-outline" },
+                    { id: "dark", label: "Escuro", icon: "moon-outline" },
+                    {
+                      id: "system",
+                      label: "Automático",
+                      icon: "phone-portrait-outline",
+                    },
+                  ] as {
+                    id: ThemePreference;
+                    label: string;
+                    icon: keyof typeof Ionicons.glyphMap;
+                  }[]
+                ).map((item) => {
+                  const ativo = preference === item.id;
+                  return (
+                    <TouchableOpacity
+                      key={item.id}
+                      activeOpacity={0.8}
+                      onPress={() => setPreference(item.id)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Tema ${item.label}`}
+                      accessibilityState={{ selected: ativo }}
+                      style={[
+                        styles.themeChip,
+                        ativo && styles.themeChipActive,
+                      ]}
+                    >
+                      <Ionicons
+                        name={item.icon}
+                        size={16}
+                        color={ativo ? colors.primary : colors.textSecondary}
+                      />
+                      <Text
+                        style={[
+                          styles.themeChipText,
+                          ativo && styles.themeChipTextActive,
+                        ]}
+                      >
+                        {item.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <Text style={[styles.subSectionLabel, { marginTop: 14 }]}>
+                Daltonismo
+              </Text>
+              <View style={styles.colorBlindList}>
+                {(
+                  [
+                    {
+                      id: "none",
+                      titulo: "Padrão",
+                      descricao: "Cores originais do aplicativo",
+                    },
+                    {
+                      id: "red-green",
+                      titulo: "Vermelho / Verde",
+                      descricao:
+                        "Deuteranomalia, Deuteranopia, Protanomalia e Protanopia",
+                    },
+                    {
+                      id: "blue-yellow",
+                      titulo: "Azul / Amarelo",
+                      descricao: "Tritanomalia e Tritanopia",
+                    },
+                  ] as {
+                    id: ColorBlindMode;
+                    titulo: string;
+                    descricao: string;
+                  }[]
+                ).map((opcao) => {
+                  const ativo = colorBlindMode === opcao.id;
+                  return (
+                    <TouchableOpacity
+                      key={opcao.id}
+                      activeOpacity={0.8}
+                      onPress={() => setColorBlindMode(opcao.id)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Modo de daltonismo ${opcao.titulo}: ${opcao.descricao}`}
+                      accessibilityState={{ selected: ativo }}
+                      style={[
+                        styles.colorBlindCard,
+                        ativo && styles.colorBlindCardActive,
+                      ]}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text
+                          style={[
+                            styles.colorBlindTitle,
+                            ativo && styles.colorBlindTitleActive,
+                          ]}
+                        >
+                          {opcao.titulo}
+                        </Text>
+                        <Text style={styles.colorBlindDesc}>
+                          {opcao.descricao}
+                        </Text>
+                      </View>
+                      {ativo && (
+                        <Ionicons
+                          name="checkmark-circle"
+                          size={22}
+                          color={colors.primary}
+                        />
+                      )}
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <Text style={[styles.subSectionLabel, { marginTop: 14 }]}>
+                Prévia das cores de status
+              </Text>
+              <View style={styles.previewRow}>
+                {[
+                  {
+                    label: "Principal",
+                    cor: colors.primary,
+                    fundo: colors.primaryLight,
+                  },
+                  {
+                    label: "Alerta",
+                    cor: colors.warning,
+                    fundo: colors.warningLight,
+                  },
+                  {
+                    label: "Atrasado",
+                    cor: colors.danger,
+                    fundo: colors.dangerLight,
+                  },
+                  {
+                    label: "Info",
+                    cor: colors.info,
+                    fundo: colors.infoLight,
+                  },
+                ].map((status) => (
+                  <View
+                    key={status.label}
+                    style={[
+                      styles.previewBadge,
+                      {
+                        backgroundColor: status.fundo,
+                        borderColor: status.cor,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.previewDot,
+                        { backgroundColor: status.cor },
+                      ]}
+                    />
+                    <Text
+                      style={[styles.previewLabel, { color: status.cor }]}
+                    >
+                      {status.label}
+                    </Text>
+                  </View>
+                ))}
+              </View>
             </View>
 
             {/* Card Notificações */}
@@ -519,6 +703,101 @@ function createStyles(colors: ThemeColors) {
       textTransform: "uppercase",
       letterSpacing: 0.5,
       marginBottom: 6,
+    },
+    sectionHeaderRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      marginBottom: 14,
+    },
+    subSectionLabel: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.textPrimary,
+      marginBottom: 8,
+    },
+    themeRow: {
+      flexDirection: "row",
+      gap: 8,
+    },
+    themeChip: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      paddingVertical: 10,
+      paddingHorizontal: 8,
+      borderRadius: 10,
+      borderWidth: 1.5,
+      borderColor: colors.border,
+      backgroundColor: colors.bg,
+    },
+    themeChipActive: {
+      borderColor: colors.primary,
+      backgroundColor: colors.primaryLight,
+    },
+    themeChipText: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.textSecondary,
+    },
+    themeChipTextActive: {
+      color: colors.primary,
+      fontWeight: "700",
+    },
+    colorBlindList: {
+      gap: 8,
+    },
+    colorBlindCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      padding: 12,
+      borderRadius: 12,
+      borderWidth: 1.5,
+      borderColor: colors.border,
+      backgroundColor: colors.bg,
+    },
+    colorBlindCardActive: {
+      borderColor: colors.primary,
+      backgroundColor: colors.primaryLight,
+    },
+    colorBlindTitle: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.textPrimary,
+    },
+    colorBlindTitleActive: {
+      color: colors.primary,
+    },
+    colorBlindDesc: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+    previewRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+    },
+    previewBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 20,
+      borderWidth: 1,
+    },
+    previewDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+    },
+    previewLabel: {
+      fontSize: 12,
+      fontWeight: "700",
     },
     accountSummary: {
       flexDirection: "row",

@@ -364,6 +364,23 @@ export function MenuLateral({
 
         <TouchableOpacity
           activeOpacity={0.75}
+          style={styles.menuItem}
+          onPress={onNavigateConfiguracoes}
+          accessibilityRole="button"
+          accessibilityLabel="Acessibilidade"
+        >
+          <View style={styles.iconBox}>
+            <Ionicons
+              name="accessibility-outline"
+              size={18}
+              color={colors.primary}
+            />
+          </View>
+          <Text style={styles.menuItemText}>Acessibilidade</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          activeOpacity={0.75}
           style={[styles.menuItem, isConfigAtivo && styles.menuItemActive]}
           onPress={onNavigateConfiguracoes}
         >
