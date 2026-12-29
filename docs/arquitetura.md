@@ -20,9 +20,13 @@ flowchart LR
 
     subgraph Server ["Backend API (Node.js + Express)"]
         AUTH["Middleware JWT (Cookie/Bearer), CORS Credentials & Rate Limit"]
-        ROUTES["Rotas REST (/login, /refresh, /logout, /usuarios, /pets, /vacinas)"]
+        ROUTES["Rotas REST (/login, /refresh, /logout, /esqueci-senha, /redefinir-senha, /usuarios, /pets, /vacinas)"]
         SWAGGER["Swagger UI (/api-docs)"]
         AUTH --> ROUTES
+    end
+
+    subgraph External ["Serviços Externos"]
+        SMTP["Gmail SMTP (Nodemailer)"]
     end
 
     subgraph Data ["Persistência"]
@@ -33,6 +37,7 @@ flowchart LR
 
     CTX -- "HTTPS / JSON (Cookie HttpOnly ou Bearer Token)" --> AUTH
     ROUTES --> PRISMA
+    ROUTES --> SMTP
 ```
 
 ---
@@ -47,7 +52,7 @@ flowchart LR
 | **Linguagem** | TypeScript / JavaScript (ES6+) |
 | **Navegação** | React Navigation (`@react-navigation/native-stack`) |
 | **Ícones e Gráficos Vetoriais** | `@expo/vector-icons` (`Ionicons` / `Feather`) e `react-native-svg` |
-| **Backend e API REST** | Node.js, Express, JWT (`jsonwebtoken`), `cookie-parser`, `bcrypt`, `express-rate-limit` |
+| **Backend e API REST** | Node.js, Express, JWT (`jsonwebtoken`), `cookie-parser`, `bcrypt`, `express-rate-limit`, `nodemailer` (Gmail SMTP) |
 | **Banco de Dados e ORM** | Prisma ORM (`@prisma/client`) com banco relacional (MySQL / SQLite) |
 | **Testes Automatizados (E2E)** | Playwright (`@playwright/test`) com TypeScript para fluxos Web |
 | **Documentação** | Markdown (`docs/`), LaTeX e Swagger UI (`/api-docs`) |
@@ -59,7 +64,7 @@ flowchart LR
 ```text
 SauPets/
 ├─ App.tsx
-├─ server.js               # Servidor Express, cookies HttpOnly, JWT, rate limit e rotas REST
+├─ server.js               # Servidor Express, cookies HttpOnly, JWT, rate limit, Nodemailer e rotas REST
 ├─ swagger.js              # Especificação OpenAPI 3.0 para o Swagger UI
 ├─ playwright.config.ts    # Configuração dos testes E2E (Playwright)
 ├─ prisma/
@@ -73,7 +78,7 @@ SauPets/
 │  ├─ components/          # LayoutPrincipal, MenuLateral, SeletorData, ModalFeedback,
 │  │                       # BarraAcessibilidadeAuth e MensagemErroCampo
 │  ├─ screens/
-│  │  ├─ Auth/             # Login e Cadastro
+│  │  ├─ Auth/             # Login, Cadastro e EsqueciSenha
 │  │  ├─ Main/             # Dashboard, TelaConfiguracao e TelaAlterarInfoUser
 │  │  └─ Pets/             # TelaCadastroPet e TelaCadastroVacinas
 │  ├─ contexts/            # AuthContext (sessão/authFetch) e ThemeContext (acessibilidade global)
@@ -127,7 +132,7 @@ SauPets/
 
 ### ADR 08 — Sistema Global de Acessibilidade e Temas (`ThemeContext.tsx` e `BarraAcessibilidadeAuth.tsx`)
 - **Contexto:** Usuários com daltonismo, baixa visão, acromatopsia ou sensibilidade à luz precisavam de adaptações visuais tanto nas telas internas quanto antes do login, sem afetar a segurança de sessão.
-- **Decisão:** Centralizar **Tema** (*Claro/Escuro/Sistema*), **Daltonismo** (*Padrão*, *Vermelho / Verde*, *Azul / Amarelo*), **Alto Contraste** (camada sobreposta em `getThemeColors`) e **Tamanho da Fonte** (*Normal* 1x, *Grande* 1.15x, *Extra grande* 1.3x) em `ThemeContext.tsx`, persistindo apenas essas preferências não sensíveis no `AsyncStorage`. As telas e componentes consomem `createStyles(colors, fontScale)` com o helper `fs(size)`. Para as telas públicas (`Login` e `Cadastro`), criou-se o componente reutilizável `BarraAcessibilidadeAuth.tsx` com alternância rápida claro/escuro e modal de acessibilidade.
+- **Decisão:** Centralizar **Tema** (*Claro/Escuro/Sistema*), **Daltonismo** (*Padrão*, *Vermelho / Verde*, *Azul / Amarelo*), **Alto Contraste** (camada sobreposta em `getThemeColors`) e **Tamanho da Fonte** (*Normal* 1x, *Grande* 1.15x, *Extra grande* 1.3x) em `ThemeContext.tsx`, persistindo apenas essas preferências não sensíveis no `AsyncStorage`. As telas e componentes consomem `createStyles(colors, fontScale)` com o helper `fs(size)`. Para as telas públicas (`Login`, `Cadastro` e `EsqueciSenha`), criou-se o componente reutilizável `BarraAcessibilidadeAuth.tsx` em formato de pílula compacta no canto superior direito dentro do card branco, com alternância rápida claro/escuro e modal de acessibilidade.
 - **Consequência:** Adaptação visual imediata e consistente em todo o aplicativo sem duplicação de código nem alteração na lógica de autenticação ou backend.
 
 ### ADR 09 — Padronização Acessível de Erros de Formulário (`MensagemErroCampo.tsx`)
@@ -135,17 +140,23 @@ SauPets/
 - **Decisão:** Remover os fundos `colors.dangerLight` dos campos com erro e adotar exclusivamente borda `colors.danger` (`borderWidth: 1.5`), combinada ao componente reutilizável `MensagemErroCampo.tsx` (ícone `alert-circle-outline` + texto alinhado à esquerda com `accessibilityRole="alert"`).
 - **Consequência:** Formulários mais limpos, melhor contraste em todos os temas/modos de acessibilidade e avisos que não dependem apenas de cor.
 
+### ADR 10 — Recuperação de Senha com Código de 6 Dígitos via E-mail (`ResetSenha` e `nodemailer`)
+- **Contexto:** A autenticação do SauPet é própria (Prisma + `bcrypt` + JWT), inviabilizando o uso direto de provedores externos como Supabase Auth sem migrar toda a base de usuários. Além disso, links de redefinição exigiriam *deep links* e tratamento distinto entre `localhost`, produção e apps móveis.
+- **Decisão:** Implementar o fluxo nativamente no `server.js` usando `nodemailer` com Gmail SMTP (credenciais via `.env`: `EMAIL_USER` e `EMAIL_PASS` com Senha de App) e o modelo `ResetSenha` no Prisma. O código aleatório de **6 dígitos** (`crypto.randomInt`) é armazenado apenas como hash **SHA-256** com validade de **15 minutos**, limite de **5 tentativas** e comparação via `crypto.timingSafeEqual`. A rota `POST /esqueci-senha` sempre retorna `200 OK` com mensagem genérica (anti-enumeração). Em `POST /redefinir-senha`, a verificação `bcrypt.compare(novaSenha, usuario.senha)` roda somente após validar o código de 6 dígitos (bloqueando reutilização da própria senha sem invalidar o código ativo), e a atualização + remoção do registro ocorrem em `prisma.$transaction`.
+- **Consequência:** Experiência uniforme em Android, iOS e Web sem *deep links*, proteção contra força bruta e enumeração de contas, e reutilização do mesmo padrão visual/validação de senha forte de `Cadastro.tsx` em `EsqueciSenha.tsx`.
+
 ---
 
 ## 5. Modelagem de Dados e Segurança
 
-O backend utiliza **Prisma ORM** com banco relacional. As senhas dos usuários são criptografadas com **bcrypt** (10 *salt rounds*) após validação de força mínima (12 caracteres, maiúscula, minúscula, número e símbolo). O sistema também valida os dígitos verificadores do CPF, protege endpoints sensíveis contra abuso com `express-rate-limit` (retornando HTTP `429` ao exceder o limite) e exige autenticação via **JWT** (`access_token` de 15m e `refresh_token` de 7d, assinados com `JWT_SECRET` e `JWT_REFRESH_SECRET`) em todas as rotas privadas, retornando `401` para token ausente/expirado e `403` para violações de autorização (anti-IDOR).
+O backend utiliza **Prisma ORM** com banco relacional. As senhas dos usuários são criptografadas com **bcrypt** (10 *salt rounds*) após validação de força mínima (12 caracteres, maiúscula, minúscula, número e símbolo). Os códigos de recuperação de senha são armazenados apenas como hash **SHA-256** em `ResetSenha`, com expiração de **15 minutos**, limite de **5 tentativas** e comparação em tempo constante (`crypto.timingSafeEqual`). O sistema também valida os dígitos verificadores do CPF, protege endpoints sensíveis contra abuso com `express-rate-limit` (retornando HTTP `429` ao exceder o limite) e exige autenticação via **JWT** (`access_token` de 15m e `refresh_token` de 7d, assinados com `JWT_SECRET` e `JWT_REFRESH_SECRET`) em todas as rotas privadas, retornando `401` para token ausente/expirado e `403` para violações de autorização (anti-IDOR).
 
 ### Diagrama Entidade-Relacionamento (DER)
 
 ```mermaid
 erDiagram
     USUARIO ||--o{ PET : "possui"
+    USUARIO ||--o{ RESET_SENHA : "solicita"
     PET ||--o{ VACINA : "recebe"
 
     USUARIO {
@@ -155,6 +166,15 @@ erDiagram
         string email UK
         string telefone
         string senha
+    }
+
+    RESET_SENHA {
+        int id PK
+        int usuario_id FK
+        string codigo_hash
+        datetime expira_em
+        int tentativas
+        datetime criado_em
     }
 
     PET {
@@ -189,6 +209,16 @@ erDiagram
 | `telefone` | `String` | Telefone numérico de contato do tutor (obrigatório). |
 | `senha` | `String` | Hash criptográfico gerado via `bcrypt`. |
 
+#### Tabela: `ResetSenha`
+| Campo | Tipo | Descrição e Restrições |
+| :--- | :--- | :--- |
+| `id` | `Int (PK)` | Identificador único autoincremental da solicitação. |
+| `usuario_id` | `Int (FK)` | Chave estrangeira referenciando `Usuario(id)` com `onDelete: Cascade` e índice. |
+| `codigo_hash` | `String` | Hash SHA-256 do código aleatório de 6 dígitos (nunca salvo em texto puro). |
+| `expira_em` | `DateTime` | Data/hora de expiração do código (15 minutos após a criação). |
+| `tentativas` | `Int` | Contador de tentativas inválidas (padrão `0`; registro removido ao atingir `5`). |
+| `criado_em` | `DateTime` | Data/hora de criação da solicitação. |
+
 #### Tabela: `Pet`
 | Campo | Tipo | Descrição e Restrições |
 | :--- | :--- | :--- |
@@ -215,7 +245,7 @@ erDiagram
 ## 6. Contratos da API REST e Navegação
 
 ### 6.1 Endpoints do Servidor (`server.js`)
-Exceto pelas rotas públicas de cadastro, login, renovação de sessão e logout, todos os endpoints exigem autenticação via **cookie `HttpOnly` (`access_token`)** na Web ou cabeçalho **`Authorization: Bearer <accessToken>`** no Mobile, e estão documentados interativamente em `http://localhost:3000/api-docs`:
+Exceto pelas rotas públicas de cadastro, login, renovação de sessão, logout e recuperação de senha (`/esqueci-senha` e `/redefinir-senha`), todos os endpoints exigem autenticação via **cookie `HttpOnly` (`access_token`)** na Web ou cabeçalho **`Authorization: Bearer <accessToken>`** no Mobile, e estão documentados interativamente em `http://localhost:3000/api-docs`:
 
 | Método | Endpoint | Finalidade e Payload Principal |
 | :--- | :--- | :--- |
@@ -223,6 +253,8 @@ Exceto pelas rotas públicas de cadastro, login, renovação de sessão e logout
 | `POST` | `/login` | Autentica o tutor via `email` e `senha` com *rate limit*. Define cookies `HttpOnly` (`access_token` 15m e `refresh_token` 7d) e retorna perfil + tokens no JSON (`200 OK`) ou `401`. |
 | `POST` | `/refresh` | Renova o par de tokens usando o cookie `refresh_token` (Web) ou `refreshToken` no body (Mobile), com *rate limit* (`429`). Limpa os cookies em caso de token inválido/expirado (`403`). |
 | `POST` | `/logout` | Encerra a sessão no navegador limpando os cookies `access_token` e `refresh_token`. |
+| `POST` | `/esqueci-senha` | Recebe `{ email }` com *rate limit* (5 req / 15 min). Gera código de 6 dígitos, salva hash SHA-256 em `ResetSenha` (validade 15m), envia e-mail via Nodemailer (Gmail SMTP) e sempre retorna `200 OK` com mensagem genérica. |
+| `POST` | `/redefinir-senha` | Recebe `{ email, codigo, novaSenha }` com *rate limit* (10 req / 15 min). Valida código (`timingSafeEqual`), expiração e tentativas (`< 5`), bloqueia reutilização da senha atual (`bcrypt.compare` após validar o código), atualiza a senha e apaga o registro em `prisma.$transaction`. |
 | `GET` | `/usuarios/:id` | Consulta os dados cadastrais de um tutor específico (protegida por JWT + anti-IDOR). |
 | `PUT` | `/usuarios/:id` | Atualiza perfil ou senha do tutor (reaplicando hash `bcrypt` se alterada). |
 | `DELETE` | `/usuarios/:id` | Remove permanentemente a conta do tutor, seus vínculos em cascata e limpa os cookies de sessão. |
@@ -236,5 +268,5 @@ Exceto pelas rotas públicas de cadastro, login, renovação de sessão e logout
 | `DELETE` | `/vacinas/:id` | Exclui um registro vacinal. |
 
 ### 6.2 Fluxo de Navegação (`AppRoutes.tsx`)
-- **Pilha Pública (Usuário Deslogado):** restrita às telas `Login` e `Cadastro`, ambas com acesso à `BarraAcessibilidadeAuth` no topo e impedindo acesso não autorizado às rotas internas.
+- **Pilha Pública (Usuário Deslogado):** restrita às telas `Login`, `Cadastro` e `EsqueciSenha`, todas com a pílula `BarraAcessibilidadeAuth` no canto superior direito dentro do card e impedindo acesso não autorizado às rotas internas.
 - **Pilha Privada (Usuário Autenticado):** libera acesso ao `Dashboard` e às telas secundárias `TelaCadastroPet`, `TelaCadastroVacinas`, `TelaConfiguracao` e `TelaAlterarInfoUser`, todas encapsuladas no `LayoutPrincipal` com sidebar responsiva.
