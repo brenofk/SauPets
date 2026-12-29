@@ -18,6 +18,7 @@ import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
 import { BarraAcessibilidadeAuth } from "../../components/BarraAcessibilidadeAuth";
 import { MensagemErroCampo } from "../../components/MensagemErroCampo";
 import { IndicadorForcaSenha } from "../../components/IndicadorForcaSenha";
+import { InputSenha } from "../../components/InputSenha";
 import { formatarTelefoneDdi } from "../../utils/formatadores";
 import {
   avaliarForcaSenha,
@@ -35,8 +36,6 @@ export default function Cadastro({ navigation }: any) {
   const [telefone, setTelefone] = useState("");
   const [senha, setSenha] = useState("");
   const [confirmarSenha, setConfirmarSenha] = useState("");
-  const [mostrarSenha, setMostrarSenha] = useState(false);
-  const [mostrarConfirmarSenha, setMostrarConfirmarSenha] = useState(false);
   const [erro, setErro] = useState(false);
   const [erroEmail, setErroEmail] = useState("");
   const [mensagemErro, setMensagemErro] = useState("");
@@ -227,50 +226,22 @@ export default function Cadastro({ navigation }: any) {
           />
 
           <Text style={styles.label}>Senha</Text>
-          <View style={styles.passwordContainer}>
-            <TextInput
-              style={[estiloInput(senha), styles.passwordInput]}
-              placeholder="Crie uma senha (mín. 12 caracteres)"
-              placeholderTextColor={colors.textSecondary}
-              secureTextEntry={!mostrarSenha}
-              value={senha}
-              onChangeText={setSenha}
-            />
-            <TouchableOpacity
-              style={styles.eyeButton}
-              onPress={() => setMostrarSenha(!mostrarSenha)}
-            >
-              <Ionicons
-                name={mostrarSenha ? "eye-off" : "eye"}
-                size={20}
-                color={colors.primary}
-              />
-            </TouchableOpacity>
-          </View>
+          <InputSenha
+            value={senha}
+            onChangeText={setSenha}
+            placeholder="Crie uma senha (mín. 12 caracteres)"
+            temErro={erro && !senha.trim()}
+          />
 
           <IndicadorForcaSenha senha={senha} />
 
           <Text style={styles.label}>Confirmar senha</Text>
-          <View style={styles.passwordContainer}>
-            <TextInput
-              style={[estiloInput(confirmarSenha), styles.passwordInput]}
-              placeholder="Confirme sua senha"
-              placeholderTextColor={colors.textSecondary}
-              secureTextEntry={!mostrarConfirmarSenha}
-              value={confirmarSenha}
-              onChangeText={setConfirmarSenha}
-            />
-            <TouchableOpacity
-              style={styles.eyeButton}
-              onPress={() => setMostrarConfirmarSenha(!mostrarConfirmarSenha)}
-            >
-              <Ionicons
-                name={mostrarConfirmarSenha ? "eye-off" : "eye"}
-                size={20}
-                color={colors.primary}
-              />
-            </TouchableOpacity>
-          </View>
+          <InputSenha
+            value={confirmarSenha}
+            onChangeText={setConfirmarSenha}
+            placeholder="Confirme sua senha"
+            temErro={erro && !confirmarSenha.trim()}
+          />
 
           <MensagemErroCampo mensagem={mensagemErro} />
 

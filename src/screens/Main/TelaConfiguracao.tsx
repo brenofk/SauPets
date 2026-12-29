@@ -25,6 +25,7 @@ import { API_URL } from "../../config/config";
 import { ColorBlindMode, FontScaleMode, ThemeColors } from "../../estilos/cores";
 import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
 import { LayoutPrincipal } from "../../components/LayoutPrincipal";
+import { CabecalhoInterno } from "../../components/CabecalhoInterno";
 import {
   isLembretesAtivos,
   setLembretesAtivos,
@@ -164,18 +165,6 @@ export default function TelaConfiguracao() {
     }
   };
 
-  const handleVoltar = (isDesktop: boolean) => {
-    if (route.params?.abrirMenuAoVoltar && !isDesktop) {
-      navigation.navigate("Dashboard", { abrirMenuAoVoltar: true });
-      return;
-    }
-    if (navigation.canGoBack()) {
-      navigation.goBack();
-    } else {
-      navigation.navigate("Dashboard");
-    }
-  };
-
   const handleAlterarDados = () => {
     navigation.navigate("TelaAlterarInfoUser");
   };
@@ -243,39 +232,14 @@ export default function TelaConfiguracao() {
         }
         renderHeader={({ isDesktop, openMenu }) => (
           <>
-            {/* Cabeçalho */}
-            <View style={styles.headerContainer}>
-              {!isDesktop && (
-                <TouchableOpacity
-                  style={styles.iconActionButton}
-                  onPress={() => handleVoltar(isDesktop)}
-                >
-                  <Ionicons
-                    name="arrow-back"
-                    size={22}
-                    color={colors.textPrimary}
-                  />
-                </TouchableOpacity>
-              )}
-              <View style={styles.headerTextGroup}>
-                <Text style={styles.headerText}>Configurações</Text>
-                <Text style={styles.headerSubtitle}>
-                  Gerencie os dados da sua conta e notificações
-                </Text>
-              </View>
-              {!isDesktop && (
-                <TouchableOpacity
-                  style={styles.iconActionButton}
-                  onPress={openMenu}
-                >
-                  <Ionicons
-                    name="menu-outline"
-                    size={26}
-                    color={colors.textPrimary}
-                  />
-                </TouchableOpacity>
-              )}
-            </View>
+            <CabecalhoInterno
+              titulo="Configurações"
+              subtitulo="Gerencie os dados da sua conta e notificações"
+              isDesktop={isDesktop}
+              openMenu={openMenu}
+              abrirMenuAoVoltar={route.params?.abrirMenuAoVoltar}
+              containerStyle={{ marginBottom: 24 }}
+            />
 
             {/* Card Aparência e Acessibilidade */}
             <View style={styles.card}>

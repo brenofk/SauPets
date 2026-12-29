@@ -20,6 +20,7 @@ import { RootStackParamList } from "../../routes/AppRoutes";
 import { ThemeColors } from "../../estilos/cores";
 import { BarraAcessibilidadeAuth } from "../../components/BarraAcessibilidadeAuth";
 import { MensagemErroCampo } from "../../components/MensagemErroCampo";
+import { InputSenha } from "../../components/InputSenha";
 
 type LoginScreenNavigationProp = NativeStackNavigationProp<
   RootStackParamList,
@@ -34,7 +35,6 @@ export default function Login() {
 
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [emailError, setEmailError] = useState("");
   const [senhaError, setSenhaError] = useState("");
@@ -120,25 +120,13 @@ export default function Login() {
         </View>
         <MensagemErroCampo mensagem={emailError} style={styles.fieldErrorSpacing} />
 
-        <View style={[styles.inputContainer, senhaError ? styles.inputContainerError : null]}>
-          <Feather name="lock" size={20} color={colors.textSecondary} style={styles.icon} />
-          <TextInput
-            style={styles.input}
-            placeholder="Sua senha"
-            placeholderTextColor={colors.textSecondary}
-            secureTextEntry={!showPassword}
-            value={senha}
-            onChangeText={setSenha}
-          />
-          <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-            <Feather
-              name={showPassword ? "eye-off" : "eye"}
-              size={20}
-              color={colors.primary}
-              style={{ marginRight: 8 }}
-            />
-          </TouchableOpacity>
-        </View>
+        <InputSenha
+          value={senha}
+          onChangeText={setSenha}
+          placeholder="Sua senha"
+          temErro={Boolean(senhaError)}
+          mostrarIconeCadeado
+        />
         <MensagemErroCampo mensagem={senhaError} style={styles.fieldErrorSpacing} />
 
         <MensagemErroCampo mensagem={loginError} />

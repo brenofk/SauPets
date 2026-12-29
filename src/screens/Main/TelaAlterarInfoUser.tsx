@@ -21,6 +21,7 @@ import { API_URL } from "../../config/config";
 import { ThemeColors } from "../../estilos/cores";
 import ModalFeedback from "../../components/ModalFeedback";
 import { LayoutPrincipal } from "../../components/LayoutPrincipal";
+import { CabecalhoInterno } from "../../components/CabecalhoInterno";
 import { MensagemErroCampo } from "../../components/MensagemErroCampo";
 import { SeletorFoto } from "../../components/SeletorFoto";
 import { fazerUploadFoto } from "../../utils/uploadFoto";
@@ -187,14 +188,6 @@ export default function TelaAlterarInfoUser() {
     }
   };
 
-  const handleVoltar = () => {
-    if (navigation.canGoBack()) {
-      navigation.goBack();
-    } else {
-      navigation.navigate("TelaConfiguracao");
-    }
-  };
-
   return (
     <KeyboardAvoidingView
       style={styles.screen}
@@ -203,30 +196,14 @@ export default function TelaAlterarInfoUser() {
       <LayoutPrincipal
         telaAtiva="configuracoes"
         renderHeader={({ isDesktop, openMenu }) => (
-          <View style={styles.header}>
-            <TouchableOpacity style={styles.iconButton} onPress={handleVoltar}>
-              <Ionicons
-                name="arrow-back"
-                size={22}
-                color={colors.textPrimary}
-              />
-            </TouchableOpacity>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.titulo}>Alterar Informações</Text>
-              <Text style={styles.subtitulo}>
-                Atualize seus dados cadastrais ou sua senha
-              </Text>
-            </View>
-            {!isDesktop && (
-              <TouchableOpacity style={styles.iconButton} onPress={openMenu}>
-                <Ionicons
-                  name="menu-outline"
-                  size={26}
-                  color={colors.textPrimary}
-                />
-              </TouchableOpacity>
-            )}
-          </View>
+          <CabecalhoInterno
+            titulo="Alterar Informações"
+            subtitulo="Atualize seus dados cadastrais ou sua senha"
+            isDesktop={isDesktop}
+            openMenu={openMenu}
+            fallbackRoute="TelaConfiguracao"
+            mostrarVoltarNoDesktop
+          />
         )}
       >
         <View style={styles.card}>

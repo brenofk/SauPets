@@ -22,6 +22,7 @@ import { RootStackParamList } from "../../routes/AppRoutes";
 import { BarraAcessibilidadeAuth } from "../../components/BarraAcessibilidadeAuth";
 import { MensagemErroCampo } from "../../components/MensagemErroCampo";
 import { IndicadorForcaSenha } from "../../components/IndicadorForcaSenha";
+import { InputSenha } from "../../components/InputSenha";
 import ModalFeedback from "../../components/ModalFeedback";
 import { avaliarForcaSenha, validarEmail } from "../../utils/validacoes";
 
@@ -52,8 +53,6 @@ export default function EsqueciSenha() {
   const [erroCodigo, setErroCodigo] = useState("");
   const [novaSenha, setNovaSenha] = useState("");
   const [confirmarNovaSenha, setConfirmarNovaSenha] = useState("");
-  const [mostrarNovaSenha, setMostrarNovaSenha] = useState(false);
-  const [mostrarConfirmarSenha, setMostrarConfirmarSenha] = useState(false);
   const [erroNovaSenha, setErroNovaSenha] = useState("");
   const [erroConfirmarSenha, setErroConfirmarSenha] = useState("");
   const [erroGeral, setErroGeral] = useState("");
@@ -337,44 +336,17 @@ export default function EsqueciSenha() {
               />
 
               <Text style={styles.label}>Nova senha (mín. 12 caracteres)</Text>
-              <View
-                style={[
-                  styles.inputContainer,
-                  erroNovaSenha ? styles.inputContainerError : null,
-                ]}
-              >
-                <Ionicons
-                  name="lock-closed-outline"
-                  size={20}
-                  color={colors.textSecondary}
-                  style={styles.inputIcon}
-                />
-                <TextInput
-                  style={styles.input}
-                  placeholder="Crie uma senha (mín. 12 caracteres)"
-                  placeholderTextColor={colors.textSecondary}
-                  secureTextEntry={!mostrarNovaSenha}
-                  value={novaSenha}
-                  onChangeText={(texto) => {
-                    setNovaSenha(texto);
-                    if (erroNovaSenha) setErroNovaSenha("");
-                    if (erroGeral) setErroGeral("");
-                  }}
-                />
-                <TouchableOpacity
-                  onPress={() => setMostrarNovaSenha(!mostrarNovaSenha)}
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    mostrarNovaSenha ? "Ocultar senha" : "Mostrar senha"
-                  }
-                >
-                  <Ionicons
-                    name={mostrarNovaSenha ? "eye-off-outline" : "eye-outline"}
-                    size={20}
-                    color={colors.primary}
-                  />
-                </TouchableOpacity>
-              </View>
+              <InputSenha
+                value={novaSenha}
+                onChangeText={(texto) => {
+                  setNovaSenha(texto);
+                  if (erroNovaSenha) setErroNovaSenha("");
+                  if (erroGeral) setErroGeral("");
+                }}
+                placeholder="Crie uma senha (mín. 12 caracteres)"
+                temErro={Boolean(erroNovaSenha)}
+                mostrarIconeCadeado
+              />
               <MensagemErroCampo
                 mensagem={erroNovaSenha}
                 style={styles.fieldErrorSpacing}
@@ -383,48 +355,17 @@ export default function EsqueciSenha() {
               <IndicadorForcaSenha senha={novaSenha} />
 
               <Text style={styles.label}>Confirmar nova senha</Text>
-              <View
-                style={[
-                  styles.inputContainer,
-                  erroConfirmarSenha ? styles.inputContainerError : null,
-                ]}
-              >
-                <Ionicons
-                  name="lock-closed-outline"
-                  size={20}
-                  color={colors.textSecondary}
-                  style={styles.inputIcon}
-                />
-                <TextInput
-                  style={styles.input}
-                  placeholder="Confirme sua nova senha"
-                  placeholderTextColor={colors.textSecondary}
-                  secureTextEntry={!mostrarConfirmarSenha}
-                  value={confirmarNovaSenha}
-                  onChangeText={(texto) => {
-                    setConfirmarNovaSenha(texto);
-                    if (erroConfirmarSenha) setErroConfirmarSenha("");
-                    if (erroGeral) setErroGeral("");
-                  }}
-                />
-                <TouchableOpacity
-                  onPress={() =>
-                    setMostrarConfirmarSenha(!mostrarConfirmarSenha)
-                  }
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    mostrarConfirmarSenha ? "Ocultar senha" : "Mostrar senha"
-                  }
-                >
-                  <Ionicons
-                    name={
-                      mostrarConfirmarSenha ? "eye-off-outline" : "eye-outline"
-                    }
-                    size={20}
-                    color={colors.primary}
-                  />
-                </TouchableOpacity>
-              </View>
+              <InputSenha
+                value={confirmarNovaSenha}
+                onChangeText={(texto) => {
+                  setConfirmarNovaSenha(texto);
+                  if (erroConfirmarSenha) setErroConfirmarSenha("");
+                  if (erroGeral) setErroGeral("");
+                }}
+                placeholder="Confirme sua nova senha"
+                temErro={Boolean(erroConfirmarSenha)}
+                mostrarIconeCadeado
+              />
               <MensagemErroCampo
                 mensagem={erroConfirmarSenha}
                 style={styles.fieldErrorSpacing}

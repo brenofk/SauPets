@@ -24,6 +24,7 @@ import { ThemeColors } from "../../estilos/cores";
 import { SeletorData } from "../../components/SeletorData";
 import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
 import { LayoutPrincipal } from "../../components/LayoutPrincipal";
+import { CabecalhoInterno } from "../../components/CabecalhoInterno";
 import { MensagemErroCampo } from "../../components/MensagemErroCampo";
 import { validarOrdemDatasVacina } from "../../utils/validacoes";
 import { agendarLembretesVacina } from "../../services/notificacoes";
@@ -52,17 +53,6 @@ const OPCOES_LEMBRETE = [
 ];
 
 export default function TelaCadastroVacinas({ navigation, route }: Props) {
-  const handleVoltar = (isDesktop: boolean) => {
-    if (route?.params?.abrirMenuAoVoltar && !isDesktop) {
-      navigation.navigate("Dashboard", { abrirMenuAoVoltar: true });
-      return;
-    }
-    if (navigation.canGoBack()) {
-      navigation.goBack();
-    } else {
-      navigation.navigate("Dashboard");
-    }
-  };
 
   const { user, authFetch } = useContext(AuthContext);
   const { colors, fontScale } = useTheme();
@@ -253,35 +243,13 @@ export default function TelaCadastroVacinas({ navigation, route }: Props) {
           navigation.setParams({ abrirMenuAoVoltar: undefined })
         }
         renderHeader={({ isDesktop, openMenu }) => (
-          <View style={styles.header}>
-            {!isDesktop && (
-              <TouchableOpacity
-                style={styles.iconButton}
-                onPress={() => handleVoltar(isDesktop)}
-              >
-                <Ionicons
-                  name="arrow-back"
-                  size={22}
-                  color={colors.textPrimary}
-                />
-              </TouchableOpacity>
-            )}
-            <View style={{ flex: 1 }}>
-              <Text style={styles.headerTitle}>Nova Vacina</Text>
-              <Text style={styles.headerSubtitle}>
-                Registre a aplicação e o reforço do pet
-              </Text>
-            </View>
-            {!isDesktop && (
-              <TouchableOpacity style={styles.iconButton} onPress={openMenu}>
-                <Ionicons
-                  name="menu-outline"
-                  size={26}
-                  color={colors.textPrimary}
-                />
-              </TouchableOpacity>
-            )}
-          </View>
+          <CabecalhoInterno
+            titulo="Nova Vacina"
+            subtitulo="Registre a aplicação e o reforço do pet"
+            isDesktop={isDesktop}
+            openMenu={openMenu}
+            abrirMenuAoVoltar={route?.params?.abrirMenuAoVoltar}
+          />
         )}
       >
         <View style={styles.card}>

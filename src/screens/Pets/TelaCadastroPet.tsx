@@ -24,6 +24,7 @@ import { SeletorFoto } from "../../components/SeletorFoto";
 import { fazerUploadFoto } from "../../utils/uploadFoto";
 import { filtrarPesoDecimal } from "../../utils/formatadores";
 import { LayoutPrincipal } from "../../components/LayoutPrincipal";
+import { CabecalhoInterno } from "../../components/CabecalhoInterno";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type CadastroPetRouteProp = RouteProp<RootStackParamList, "TelaCadastroPet">;
@@ -34,18 +35,6 @@ const TelaCadastroPet = () => {
   const { user, authFetch } = useContext(AuthContext);
   const { colors, fontScale } = useTheme();
   const styles = useMemo(() => createStyles(colors, fontScale), [colors, fontScale]);
-
-  const handleVoltar = (isDesktop: boolean) => {
-    if (route.params?.abrirMenuAoVoltar && !isDesktop) {
-      navigation.navigate("Dashboard", { abrirMenuAoVoltar: true });
-      return;
-    }
-    if (navigation.canGoBack()) {
-      navigation.goBack();
-    } else {
-      navigation.navigate("Dashboard");
-    }
-  };
 
   // Campos do Pet
   const [nomePet, setNomePet] = useState("");
@@ -182,35 +171,13 @@ const TelaCadastroPet = () => {
           navigation.setParams({ abrirMenuAoVoltar: undefined })
         }
         renderHeader={({ isDesktop, openMenu }) => (
-          <View style={styles.header}>
-            {!isDesktop && (
-              <TouchableOpacity
-                style={styles.iconButton}
-                onPress={() => handleVoltar(isDesktop)}
-              >
-                <Ionicons
-                  name="arrow-back"
-                  size={22}
-                  color={colors.textPrimary}
-                />
-              </TouchableOpacity>
-            )}
-            <View style={{ flex: 1 }}>
-              <Text style={styles.headerTitle}>Novo Pet</Text>
-              <Text style={styles.headerSubtitle}>
-                Preencha os dados do seu companheiro
-              </Text>
-            </View>
-            {!isDesktop && (
-              <TouchableOpacity style={styles.iconButton} onPress={openMenu}>
-                <Ionicons
-                  name="menu-outline"
-                  size={26}
-                  color={colors.textPrimary}
-                />
-              </TouchableOpacity>
-            )}
-          </View>
+          <CabecalhoInterno
+            titulo="Novo Pet"
+            subtitulo="Preencha os dados do seu companheiro"
+            isDesktop={isDesktop}
+            openMenu={openMenu}
+            abrirMenuAoVoltar={route.params?.abrirMenuAoVoltar}
+          />
         )}
       >
         {/* Formulário em Card */}
