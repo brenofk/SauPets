@@ -24,7 +24,6 @@ export type RootStackParamList = {
   TelaAlterarInfoUser: { abrirMenuAoVoltar?: boolean } | undefined;
   TelaCadastroPet: { abrirMenuAoVoltar?: boolean } | undefined;
   TelaCadastroVacinas: { abrirMenuAoVoltar?: boolean } | undefined;
-  InfoPet: { petId: string };
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -54,7 +53,7 @@ export default function AppRoutes() {
           <Stack.Screen name="TelaCadastroVacinas" component={TelaCadastroVacinas} />
         </>
       ) : (
-        // Usuário deslogado → apenas Login/Cadastro
+        // Usuário deslogado → apenas Login, Cadastro e EsqueciSenha
         <>
           <Stack.Screen name="Login" component={Login} />
           <Stack.Screen name="Cadastro" component={Cadastro} />
