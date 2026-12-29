@@ -41,8 +41,10 @@ export default function AppRoutes() {
     );
   }
 
+  // A troca entre a pilha pública e a privada é reativa ao estado `user` do AuthContext,
+  // sem necessidade de chamar navigation.reset manualmente no login ou logout.
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator id={undefined} screenOptions={{ headerShown: false }}>
       {user ? (
         // Usuário logado → mostra telas internas
         <>
