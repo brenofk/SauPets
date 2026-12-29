@@ -488,6 +488,7 @@ function createStyles(colors: ThemeColors, fontScale: number) {
     campoErro: {
       borderColor: colors.danger,
       backgroundColor: colors.dangerLight,
+      borderWidth: 1.5,
     },
     texto: {
       fontSize: fs(15),

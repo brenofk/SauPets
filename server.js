@@ -345,6 +345,15 @@ function compararHashesSeguros(hashA, hashB) {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
+function escapeHtml(texto) {
+  return String(texto ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 // Helpers anti-IDOR com select mínimo para reutilização entre rotas
 async function buscarPetDoUsuario(petId, usuarioId, res) {
   const idNum = Number(petId);
@@ -591,7 +600,7 @@ app.post("/usuarios", cadastroLimiter, async (req, res) => {
       });
     }
 
-    const emailLimpo = email.trim();
+    const emailLimpo = email.trim().toLowerCase();
     const telefoneLimpo = telefone.replace(/\D/g, "");
     const cpfLimpo = cpf.trim();
 
@@ -629,8 +638,14 @@ app.post("/login", loginLimiter, async (req, res) => {
   try {
     const { email, senha } = req.body;
 
+    if (typeof email !== "string" || typeof senha !== "string" || !email.trim() || !senha) {
+      return res.status(400).json({ error: "E-mail e senha são obrigatórios." });
+    }
+
+    const emailLimpo = email.trim().toLowerCase();
+
     const usuario = await prisma.usuario.findFirst({
-      where: { email },
+      where: { email: emailLimpo },
       select: {
         id: true,
         nome: true,
@@ -794,7 +809,7 @@ app.put("/usuarios/:id", autenticarToken, async (req, res) => {
     }
 
     const emailFinal =
-      email !== undefined ? email.trim() : usuarioExistente.email;
+      email !== undefined ? email.trim().toLowerCase() : usuarioExistente.email;
     const cpfNovo = cpfNaoMascarado ? cpf.trim() : usuarioExistente.cpf;
 
     const conflito = await prisma.usuario.findFirst({
@@ -926,9 +941,7 @@ app.post("/upload", autenticarToken, uploadLimiter, (req, res) => {
       }
 
       const ext = MIME_EXTENSAO_MAP[req.file.mimetype];
-      const filePath = `${req.user.id}/${Date.now()}-${Math.round(
-        Math.random() * 1e9
-      )}${ext}`;
+      const filePath = `${req.user.id}/${crypto.randomUUID()}${ext}`;
 
       const { error: uploadError } = await supabase.storage
         .from(SUPABASE_BUCKET)
@@ -1309,7 +1322,7 @@ app.post("/esqueci-senha", esqueciSenhaLimiter, async (req, res) => {
                 <div style="max-width: 480px; margin: 0 auto; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; padding: 24px;">
                   <h2 style="margin: 0 0 8px; color: #1B7A4E; font-size: 22px;">SauPet</h2>
                   <p style="margin: 0 0 16px; color: #64748B; font-size: 14px;">Cuidado veterinário na palma da sua mão</p>
-                  <p style="margin: 0 0 12px; font-size: 15px;">Olá, <strong>${usuario.nome}</strong>!</p>
+                  <p style="margin: 0 0 12px; font-size: 15px;">Olá, <strong>${escapeHtml(usuario.nome)}</strong>!</p>
                   <p style="margin: 0 0 18px; font-size: 14px; line-height: 1.5;">
                     Use o código de 6 dígitos abaixo para redefinir a sua senha:
                   </p>
