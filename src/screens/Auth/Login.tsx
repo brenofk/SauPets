@@ -143,7 +143,7 @@ export default function Login() {
 
         <MensagemErroCampo mensagem={loginError} />
 
-        <TouchableOpacity>
+        <TouchableOpacity onPress={() => navigation.navigate("EsqueciSenha")}>
           <Text style={styles.forgotText}>Esqueceu sua senha?</Text>
         </TouchableOpacity>
 

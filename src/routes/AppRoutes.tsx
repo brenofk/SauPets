@@ -8,6 +8,7 @@ import { ThemeColors } from "../estilos/cores";
 // Telas
 import Login from "../screens/Auth/Login";
 import Cadastro from "../screens/Auth/Cadastro";
+import EsqueciSenha from "../screens/Auth/EsqueciSenha";
 import Dashboard from "../screens/Main/Dashboard";
 import TelaConfiguracao from "../screens/Main/TelaConfiguracao";
 import TelaAlterarInfoUser from "../screens/Main/TelaAlterarInfoUser";
@@ -17,6 +18,7 @@ import TelaCadastroVacinas from "../screens/Pets/TelaCadastroVacinas";
 export type RootStackParamList = {
   Login: undefined;
   Cadastro: undefined;
+  EsqueciSenha: undefined;
   Dashboard: { abrirMenuAoVoltar?: boolean } | undefined;
   TelaConfiguracao: { abrirMenuAoVoltar?: boolean } | undefined;
   TelaAlterarInfoUser: { abrirMenuAoVoltar?: boolean } | undefined;
@@ -56,6 +58,7 @@ export default function AppRoutes() {
         <>
           <Stack.Screen name="Login" component={Login} />
           <Stack.Screen name="Cadastro" component={Cadastro} />
+          <Stack.Screen name="EsqueciSenha" component={EsqueciSenha} />
         </>
       )}
     </Stack.Navigator>

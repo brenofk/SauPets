@@ -1,6 +1,8 @@
 // server.js
 import "dotenv/config";
 import express from "express";
+import crypto from "crypto";
+import nodemailer from "nodemailer";
 import cors from "cors";
 import helmet from "helmet";
 import bcrypt from "bcrypt";
@@ -53,6 +55,17 @@ const upload = multer({
 const prisma = new PrismaClient();
 const SALT_ROUNDS = 10;
 const IS_PRODUCTION = process.env.NODE_ENV === "production";
+
+const mailTransporter =
+  process.env.EMAIL_USER && process.env.EMAIL_PASS
+    ? nodemailer.createTransport({
+        service: "gmail",
+        auth: {
+          user: process.env.EMAIL_USER,
+          pass: process.env.EMAIL_PASS,
+        },
+      })
+    : null;
 
 // Em produção, impede o startup se JWT_SECRET estiver ausente ou curta
 const envJwtSecret = process.env.JWT_SECRET?.trim();
@@ -136,6 +149,29 @@ const cadastroLimiter = rateLimit({
   legacyHeaders: false,
   message: {
     error: "Muitas tentativas de cadastro. Tente novamente em 1 hora.",
+  },
+});
+
+// Limita solicitações de código de redefinição de senha
+const esqueciSenhaLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutos
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error:
+      "Muitas solicitações de redefinição de senha. Tente novamente em 15 minutos.",
+  },
+});
+
+// Limita tentativas de confirmação do código de redefinição
+const redefinirSenhaLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutos
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: "Muitas tentativas de redefinição. Tente novamente em 15 minutos.",
   },
 });
 
@@ -293,6 +329,20 @@ function parseDataValidada(dateStr) {
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return { ok: false, valor: null };
   return { ok: true, valor: d };
+}
+
+function hashCodigoReset(codigo) {
+  return crypto
+    .createHash("sha256")
+    .update(String(codigo).trim())
+    .digest("hex");
+}
+
+function compararHashesSeguros(hashA, hashB) {
+  const bufA = Buffer.from(hashA, "hex");
+  const bufB = Buffer.from(hashB, "hex");
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
 }
 
 // Helpers anti-IDOR com select mínimo para reutilização entre rotas
@@ -1205,6 +1255,180 @@ app.delete("/vacinas/:id", autenticarToken, async (req, res) => {
   } catch (error) {
     logErro("Erro ao deletar vacina", error);
     res.status(500).json({ error: "Erro ao deletar vacina." });
+  }
+});
+
+// =======================
+// Recuperação de Senha
+// =======================
+
+// Solicitar código de 6 dígitos por e-mail (público + rate limit)
+app.post("/esqueci-senha", esqueciSenhaLimiter, async (req, res) => {
+  const mensagemGenerica =
+    "Se o e-mail estiver cadastrado, enviaremos um código de 6 dígitos para redefinir sua senha.";
+
+  try {
+    const { email } = req.body;
+    if (!validarEmail(email)) {
+      return res.status(400).json({ error: "Informe um e-mail válido." });
+    }
+
+    const emailLimpo = email.trim().toLowerCase();
+    const usuario = await prisma.usuario.findUnique({
+      where: { email: emailLimpo },
+      select: { id: true, nome: true, email: true },
+    });
+
+    if (usuario) {
+      await prisma.resetSenha.deleteMany({
+        where: { usuario_id: usuario.id },
+      });
+
+      const codigo = String(crypto.randomInt(100000, 1000000));
+      const codigoHash = hashCodigoReset(codigo);
+      const expiraEm = new Date(Date.now() + 15 * 60 * 1000);
+
+      await prisma.resetSenha.create({
+        data: {
+          usuario_id: usuario.id,
+          codigo_hash: codigoHash,
+          expira_em: expiraEm,
+          tentativas: 0,
+        },
+      });
+
+      if (mailTransporter) {
+        try {
+          await mailTransporter.sendMail({
+            from: `"SauPet" <${process.env.EMAIL_USER}>`,
+            to: usuario.email,
+            subject: "Código para redefinir sua senha - SauPet",
+            text: `Olá, ${usuario.nome}!\n\nSeu código de verificação para redefinir a senha no SauPet é: ${codigo}\n\nEste código expira em 15 minutos.\nSe você não solicitou a redefinição, ignore este e-mail.`,
+            html: `
+              <div style="font-family: Arial, sans-serif; background-color: #F7F9FC; padding: 24px; color: #1E293B;">
+                <div style="max-width: 480px; margin: 0 auto; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; padding: 24px;">
+                  <h2 style="margin: 0 0 8px; color: #1B7A4E; font-size: 22px;">SauPet</h2>
+                  <p style="margin: 0 0 16px; color: #64748B; font-size: 14px;">Cuidado veterinário na palma da sua mão</p>
+                  <p style="margin: 0 0 12px; font-size: 15px;">Olá, <strong>${usuario.nome}</strong>!</p>
+                  <p style="margin: 0 0 18px; font-size: 14px; line-height: 1.5;">
+                    Use o código de 6 dígitos abaixo para redefinir a sua senha:
+                  </p>
+                  <div style="background: #E8F5EE; border: 1px solid #1B7A4E; border-radius: 12px; padding: 16px; text-align: center; margin-bottom: 18px;">
+                    <span style="font-size: 28px; font-weight: 700; letter-spacing: 6px; color: #1B7A4E;">${codigo}</span>
+                  </div>
+                  <p style="margin: 0 0 8px; font-size: 13px; color: #64748B;">
+                    Este código é válido por <strong>15 minutos</strong>.
+                  </p>
+                  <p style="margin: 0; font-size: 12px; color: #64748B;">
+                    Se você não solicitou essa alteração, pode ignorar este e-mail com segurança.
+                  </p>
+                </div>
+              </div>
+            `,
+          });
+        } catch (mailError) {
+          logErro("Erro ao enviar e-mail de redefinição de senha", mailError);
+        }
+      } else {
+        logErro(
+          "Transporte de e-mail não configurado (EMAIL_USER / EMAIL_PASS)",
+          new Error("Nodemailer transporter ausente")
+        );
+      }
+    }
+
+    return res.status(200).json({ message: mensagemGenerica });
+  } catch (error) {
+    logErro("Erro em POST /esqueci-senha", error);
+    return res.status(500).json({ error: "Erro ao processar solicitação." });
+  }
+});
+
+// Validar código de 6 dígitos e redefinir senha (público + rate limit)
+app.post("/redefinir-senha", redefinirSenhaLimiter, async (req, res) => {
+  try {
+    const { email, codigo, novaSenha } = req.body;
+
+    if (!validarEmail(email)) {
+      return res.status(400).json({ error: "Informe um e-mail válido." });
+    }
+
+    const codigoLimpo = String(codigo || "").trim();
+    if (!/^\d{6}$/.test(codigoLimpo)) {
+      return res.status(400).json({ error: "Código inválido ou expirado." });
+    }
+
+    if (!validarSenhaForte(novaSenha)) {
+      return res.status(400).json({
+        error:
+          "A senha deve ter no mínimo 12 caracteres, incluindo maiúscula, minúscula, número e símbolo.",
+      });
+    }
+
+    const emailLimpo = email.trim().toLowerCase();
+    const usuario = await prisma.usuario.findUnique({
+      where: { email: emailLimpo },
+      select: { id: true, senha: true },
+    });
+
+    if (!usuario) {
+      return res.status(400).json({ error: "Código inválido ou expirado." });
+    }
+
+    const reset = await prisma.resetSenha.findFirst({
+      where: { usuario_id: usuario.id },
+      orderBy: { criado_em: "desc" },
+      select: { id: true, codigo_hash: true, expira_em: true, tentativas: true },
+    });
+
+    if (!reset || reset.expira_em < new Date() || reset.tentativas >= 5) {
+      if (reset) {
+        await prisma.resetSenha.deleteMany({
+          where: { usuario_id: usuario.id },
+        });
+      }
+      return res.status(400).json({ error: "Código inválido ou expirado." });
+    }
+
+    const hashInformado = hashCodigoReset(codigoLimpo);
+    if (!compararHashesSeguros(hashInformado, reset.codigo_hash)) {
+      const novasTentativas = reset.tentativas + 1;
+      if (novasTentativas >= 5) {
+        await prisma.resetSenha.deleteMany({
+          where: { usuario_id: usuario.id },
+        });
+      } else {
+        await prisma.resetSenha.update({
+          where: { id: reset.id },
+          data: { tentativas: novasTentativas },
+        });
+      }
+      return res.status(400).json({ error: "Código inválido ou expirado." });
+    }
+
+    // Somente após confirmar o código válido, impede reutilização da senha atual
+    const mesmaSenha = await bcrypt.compare(novaSenha, usuario.senha);
+    if (mesmaSenha) {
+      return res.status(400).json({
+        error: "A nova senha deve ser diferente da senha atual.",
+      });
+    }
+
+    const novaSenhaHash = await bcrypt.hash(novaSenha, SALT_ROUNDS);
+    await prisma.$transaction([
+      prisma.usuario.update({
+        where: { id: usuario.id },
+        data: { senha: novaSenhaHash },
+      }),
+      prisma.resetSenha.deleteMany({
+        where: { usuario_id: usuario.id },
+      }),
+    ]);
+
+    return res.status(200).json({ message: "Senha redefinida com sucesso!" });
+  } catch (error) {
+    logErro("Erro em POST /redefinir-senha", error);
+    return res.status(500).json({ error: "Erro ao redefinir senha." });
   }
 });
 

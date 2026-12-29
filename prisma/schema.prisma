@@ -45,6 +45,7 @@ model Usuario {
 
   pets          Pet[]       @relation("UsuarioPets")
   lembretes     Lembrete[]  @relation("UsuarioLembretes")
+  resetsSenha   ResetSenha[] @relation("UsuarioResetsSenha")
 }
 
 model Pet {
@@ -103,4 +104,17 @@ model Lembrete {
   pet           Pet?      @relation("PetLembretes", fields: [pet_id], references: [id], onDelete: Cascade)
 
   @@index([usuario_id, pet_id])
+}
+
+model ResetSenha {
+  id          Int      @id @default(autoincrement())
+  usuario_id  Int
+  codigo_hash String
+  expira_em   DateTime
+  tentativas  Int      @default(0)
+  criado_em   DateTime @default(now())
+
+  usuario     Usuario  @relation("UsuarioResetsSenha", fields: [usuario_id], references: [id], onDelete: Cascade)
+
+  @@index([usuario_id])
 }
