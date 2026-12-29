@@ -232,16 +232,3 @@ export function getThemeColors(
   return base;
 }
 
-// Mantido para compatibilidade com telas que ainda importam `cores`
-export const cores = {
-  fundoPrincipal: COLORS.bg,
-  fundoSecundario: COLORS.primaryLight,
-  fundoCard: COLORS.surface,
-  verdePrincipal: COLORS.primary,
-  verdeEscuro: COLORS.textPrimary,
-  textoBase: COLORS.textPrimary,
-  textoSecundario: COLORS.textSecondary,
-  branco: COLORS.surface,
-  erro: COLORS.danger,
-  borda: COLORS.border,
-};
