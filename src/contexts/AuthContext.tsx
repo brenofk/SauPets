@@ -58,11 +58,12 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Evita disparar várias chamadas de /refresh ao mesmo tempo
+  // Garante que múltiplas requisições 401 simultâneas compartilhem um único /refresh
   const refreshPromiseRef = useRef<Promise<string | null | boolean> | null>(
     null
   );
 
+  // Web usa cookies HttpOnly automáticos; Mobile envia Bearer token salvo no expo-secure-store
   const isWeb = Platform.OS === "web";
 
   const signOut = useCallback(async () => {

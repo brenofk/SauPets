@@ -21,6 +21,7 @@ import { ThemeColors } from "../../estilos/cores";
 import { RootStackParamList } from "../../routes/AppRoutes";
 import { BarraAcessibilidadeAuth } from "../../components/BarraAcessibilidadeAuth";
 import { MensagemErroCampo } from "../../components/MensagemErroCampo";
+import { IndicadorForcaSenha } from "../../components/IndicadorForcaSenha";
 import ModalFeedback from "../../components/ModalFeedback";
 import { avaliarForcaSenha, validarEmail } from "../../utils/validacoes";
 
@@ -379,41 +380,7 @@ export default function EsqueciSenha() {
                 style={styles.fieldErrorSpacing}
               />
 
-              {novaSenha.length > 0 && (
-                <View style={styles.feedbackContainer}>
-                  <View style={styles.barBackground}>
-                    <View
-                      style={[
-                        styles.barFill,
-                        {
-                          width: `${analiseSenha.progresso}%`,
-                          backgroundColor: analiseSenha.cor,
-                        },
-                      ]}
-                    />
-                  </View>
-                  <Text
-                    style={[styles.strengthLabel, { color: analiseSenha.cor }]}
-                  >
-                    {analiseSenha.label}
-                  </Text>
-                  {analiseSenha.requisitos.map((req, index) => (
-                    <Text
-                      key={index}
-                      style={[
-                        styles.checklistItem,
-                        {
-                          color: req.valido
-                            ? colors.primary
-                            : colors.textSecondary,
-                        },
-                      ]}
-                    >
-                      {req.valido ? "✓" : "•"} {req.texto}
-                    </Text>
-                  ))}
-                </View>
-              )}
+              <IndicadorForcaSenha senha={novaSenha} />
 
               <Text style={styles.label}>Confirmar nova senha</Text>
               <View

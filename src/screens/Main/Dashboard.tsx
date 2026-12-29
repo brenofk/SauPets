@@ -1,10 +1,11 @@
 // src/screens/Main/Dashboard.tsx
 import React, { useState, useContext, useCallback, useMemo } from "react";
 import * as ImagePicker from "expo-image-picker";
-import { SeletorData } from "../../components/SeletorData";
 import { MenuLateral } from "../../components/MenuLateral";
-import { SeletorFoto } from "../../components/SeletorFoto";
 import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
+import { ModalSobre } from "../../components/dashboard/ModalSobre";
+import { ModalEditarPet } from "../../components/dashboard/ModalEditarPet";
+import { ModalEditarVacina } from "../../components/dashboard/ModalEditarVacina";
 import { fazerUploadFoto } from "../../utils/uploadFoto";
 import { filtrarPesoDecimal } from "../../utils/formatadores";
 import { validarOrdemDatasVacina } from "../../utils/validacoes";
@@ -21,10 +22,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   ScrollView,
-  Modal,
   Animated,
-  Pressable,
-  TextInput,
   Platform,
   useWindowDimensions,
 } from "react-native";
@@ -142,9 +140,6 @@ export default function Dashboard({ navigation, route }: Props) {
   const [campoErroEditarPet, setCampoErroEditarPet] = useState<
     "nome" | "peso" | null
   >(null);
-  const [petInputFocus, setPetInputFocus] = useState<"nome" | "peso" | null>(
-    null
-  );
 
   const [editVacinaModalVisible, setEditVacinaModalVisible] = useState(false);
   const [editedNomeVacina, setEditedNomeVacina] = useState("");
@@ -864,401 +859,78 @@ export default function Dashboard({ navigation, route }: Props) {
       {/* No Mobile / Tablet / iPad, o menu lateral é renderizado como Modal */}
       {!isDesktop && menuLateralElement}
 
-      {/* ============================================ */}
-      {/* Modal Sobre o SauPet */}
-      <Modal
+      <ModalSobre
         visible={sobreModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSobreModalVisible(false)}
-      >
-        <Pressable
-          style={styles.overlay}
-          onPress={() => setSobreModalVisible(false)}
-        >
-          <Pressable
-            style={styles.sobreCard}
-            onPress={(e) => e.stopPropagation()}
-          >
-            <View style={styles.sobreHeader}>
-              <View style={styles.sobreBadge}>
-                <Ionicons name="paw" size={26} color={colors.primary} />
-              </View>
-              <Text style={styles.sobreTitle}>SauPet</Text>
-              <View style={styles.sobreVersionBadge}>
-                <Text style={styles.sobreVersionText}>v1.0.0</Text>
-              </View>
-            </View>
+        onClose={() => setSobreModalVisible(false)}
+      />
 
-            <Text style={styles.sobreDesc}>
-              Aplicativo desenvolvido com propósito educacional para auxiliar
-              tutores no gerenciamento da saúde, cadastro e carteira vacinal de
-              seus pets de forma prática e organizada.
-            </Text>
-
-            <View style={styles.sobreCreditsBox}>
-              <Ionicons
-                name="heart-outline"
-                size={16}
-                color={colors.primary}
-              />
-              <Text style={styles.sobreCreditsText}>
-                Desenvolvido para a comunidade SauPet • Projeto Educacional
-              </Text>
-            </View>
-
-            <TouchableOpacity
-              activeOpacity={0.85}
-              style={styles.sobreCloseBtn}
-              onPress={() => setSobreModalVisible(false)}
-            >
-              <Text style={styles.sobreCloseText}>Fechar</Text>
-            </TouchableOpacity>
-          </Pressable>
-        </Pressable>
-      </Modal>
-
-      {/* ============================================ */}
-      {/* Modal de edição Pet */}
-      <Modal
+      <ModalEditarPet
         visible={editPetModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => {
-          if (!salvandoPet) fecharModalEditarPet();
+        salvandoPet={salvandoPet}
+        editedNome={editedNome}
+        editedTipo={editedTipo}
+        editedSexo={editedSexo}
+        editedPeso={editedPeso}
+        editedFotoUrlAtual={editedFotoUrlAtual}
+        editedImagem={editedImagem}
+        editedFotoRemovida={editedFotoRemovida}
+        erroEditarPet={erroEditarPet}
+        campoErroEditarPet={campoErroEditarPet}
+        onChangeNome={(texto) => {
+          setEditedNome(texto);
+          if (erroEditarPet) setErroEditarPet(null);
+          if (campoErroEditarPet === "nome") setCampoErroEditarPet(null);
         }}
-      >
-        <Pressable
-          style={styles.overlay}
-          onPress={() => {
-            if (!salvandoPet) fecharModalEditarPet();
-          }}
-        >
-          <Pressable
-            style={styles.petModalCard}
-            onPress={(e) => e.stopPropagation()}
-          >
-            {/* Cabeçalho */}
-            <View style={styles.petModalHeader}>
-              <View style={styles.petModalHeaderLeft}>
-                <View style={styles.petModalBadge}>
-                  <Ionicons
-                    name="paw-outline"
-                    size={22}
-                    color={colors.primary}
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.petModalTitle}>Editar Pet</Text>
-                  <Text style={styles.petModalSubtitle}>
-                    Atualize as informações do seu pet
-                  </Text>
-                </View>
-              </View>
-              <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={fecharModalEditarPet}
-                style={styles.petModalCloseBtn}
-                disabled={salvandoPet}
-              >
-                <Ionicons
-                  name="close"
-                  size={20}
-                  color={colors.textSecondary}
-                />
-              </TouchableOpacity>
-            </View>
+        onChangeTipo={setEditedTipo}
+        onChangeSexo={setEditedSexo}
+        onChangePeso={(texto) => {
+          setEditedPeso(filtrarPesoDecimal(texto));
+          if (erroEditarPet) setErroEditarPet(null);
+          if (campoErroEditarPet === "peso") setCampoErroEditarPet(null);
+        }}
+        onSelecionarFoto={(asset) => {
+          setEditedImagem(asset);
+          setEditedFotoRemovida(false);
+        }}
+        onRemoverFoto={() => {
+          setEditedImagem(null);
+          setEditedFotoRemovida(true);
+        }}
+        onSalvar={saveEditedPet}
+        onFechar={fecharModalEditarPet}
+      />
 
-            <View style={styles.petModalDivider} />
-
-            {/* Nome do pet */}
-            <Text style={styles.petFieldLabel}>Nome do pet</Text>
-            <TextInput
-              placeholder="Ex: Rex"
-              placeholderTextColor={colors.textSecondary}
-              value={editedNome}
-              onChangeText={(texto) => {
-                setEditedNome(texto);
-                if (erroEditarPet) setErroEditarPet(null);
-                if (campoErroEditarPet === "nome") setCampoErroEditarPet(null);
-              }}
-              onFocus={() => setPetInputFocus("nome")}
-              onBlur={() => setPetInputFocus(null)}
-              style={[
-                styles.petTextInput,
-                petInputFocus === "nome" && styles.petInputFocused,
-                campoErroEditarPet === "nome" && styles.petInputError,
-                Platform.OS === "web" &&
-                  ({ outlineStyle: "none" } as Record<string, unknown>),
-              ]}
-            />
-
-            {/* Espécie */}
-            <Text style={styles.petFieldLabel}>Espécie</Text>
-            <View style={styles.segmentedRow}>
-              {[
-                {
-                  label: "Cachorro",
-                  value: "Cachorro",
-                  icon: "paw-outline" as const,
-                },
-                { label: "Gato", value: "Gato", icon: "logo-octocat" as const },
-              ].map((item) => {
-                const selecionado = editedTipo === item.value;
-                return (
-                  <TouchableOpacity
-                    key={item.value}
-                    activeOpacity={0.8}
-                    onPress={() => setEditedTipo(item.value)}
-                    style={[
-                      styles.segmentedBtn,
-                      selecionado && styles.segmentedBtnSelected,
-                    ]}
-                  >
-                    <Ionicons
-                      name={item.icon}
-                      size={18}
-                      color={
-                        selecionado ? colors.primary : colors.textSecondary
-                      }
-                    />
-                    <Text
-                      style={[
-                        styles.segmentedText,
-                        selecionado && styles.segmentedTextSelected,
-                      ]}
-                    >
-                      {item.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            {/* Sexo */}
-            <Text style={styles.petFieldLabel}>Sexo</Text>
-            <View style={styles.segmentedRow}>
-              {[
-                { label: "Macho", value: "M", icon: "male-outline" as const },
-                { label: "Fêmea", value: "F", icon: "female-outline" as const },
-              ].map((item) => {
-                const selecionado = editedSexo === item.value;
-                return (
-                  <TouchableOpacity
-                    key={item.value}
-                    activeOpacity={0.8}
-                    onPress={() => setEditedSexo(item.value)}
-                    style={[
-                      styles.segmentedBtn,
-                      selecionado && styles.segmentedBtnSelected,
-                    ]}
-                  >
-                    <Ionicons
-                      name={item.icon}
-                      size={18}
-                      color={
-                        selecionado ? colors.primary : colors.textSecondary
-                      }
-                    />
-                    <Text
-                      style={[
-                        styles.segmentedText,
-                        selecionado && styles.segmentedTextSelected,
-                      ]}
-                    >
-                      {item.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            {/* Peso */}
-            <View style={styles.petFieldHeader}>
-              <Text style={[styles.petFieldLabel, { marginBottom: 0 }]}>
-                Peso
-              </Text>
-              <Text style={styles.petFieldHint}>
-                Use vírgula ou ponto para decimais
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.pesoWrapper,
-                petInputFocus === "peso" && styles.petInputFocused,
-                campoErroEditarPet === "peso" && styles.petInputError,
-              ]}
-            >
-              <TextInput
-                placeholder="Ex: 4,5"
-                placeholderTextColor={colors.textSecondary}
-                keyboardType="decimal-pad"
-                value={editedPeso}
-                onChangeText={(texto) => {
-                  setEditedPeso(filtrarPesoDecimal(texto));
-                  if (erroEditarPet) setErroEditarPet(null);
-                  if (campoErroEditarPet === "peso") {
-                    setCampoErroEditarPet(null);
-                  }
-                }}
-                onFocus={() => setPetInputFocus("peso")}
-                onBlur={() => setPetInputFocus(null)}
-                style={[
-                  styles.pesoInput,
-                  Platform.OS === "web" &&
-                    ({ outlineStyle: "none" } as Record<string, unknown>),
-                ]}
-              />
-              <Text style={styles.pesoSuffix}>kg</Text>
-            </View>
-
-            {/* Foto do pet */}
-            <SeletorFoto
-              label="Foto do pet"
-              imagemUri={
-                editedImagem?.uri ??
-                (editedFotoRemovida ? null : editedFotoUrlAtual)
-              }
-              formato="arredondado"
-              onSelecionar={(asset) => {
-                setEditedImagem(asset);
-                setEditedFotoRemovida(false);
-              }}
-              onRemover={() => {
-                setEditedImagem(null);
-                setEditedFotoRemovida(true);
-              }}
-              disabled={salvandoPet}
-            />
-
-            {erroEditarPet && (
-              <Text style={styles.modalInlineError}>{erroEditarPet}</Text>
-            )}
-
-            {/* Ações */}
-            <View style={styles.petModalActions}>
-              <TouchableOpacity
-                activeOpacity={0.8}
-                style={[styles.petActionBtn, styles.petCancelBtn]}
-                onPress={fecharModalEditarPet}
-                disabled={salvandoPet}
-              >
-                <Text style={styles.petCancelText}>Cancelar</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                activeOpacity={0.8}
-                style={[
-                  styles.petActionBtn,
-                  styles.petSaveBtn,
-                  salvandoPet && { opacity: 0.7 },
-                ]}
-                onPress={saveEditedPet}
-                disabled={salvandoPet}
-              >
-                {salvandoPet ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <>
-                    <Ionicons
-                      name="checkmark"
-                      size={18}
-                      color="#FFFFFF"
-                    />
-                    <Text style={styles.petSaveText}>Salvar</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
-
-      {/* ============================================ */}
-      {/* Modal de edição Vacina */}
-      <Modal
+      <ModalEditarVacina
         visible={editVacinaModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={fecharModalEditarVacina}
-      >
-        <View style={styles.overlay}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Editar Vacina</Text>
-
-            <TextInput
-              placeholder="Nome da Vacina"
-              placeholderTextColor={colors.textSecondary}
-              value={editedNomeVacina}
-              onChangeText={(texto) => {
-                setEditedNomeVacina(texto);
-                if (erroEditarVacina) setErroEditarVacina(null);
-                if (campoErroEditarVacina === "nome") {
-                  setCampoErroEditarVacina(null);
-                }
-              }}
-              style={[
-                styles.input,
-                campoErroEditarVacina === "nome" && styles.petInputError,
-              ]}
-            />
-
-            <SeletorData
-              valor={editedDataAplicacao}
-              aoMudar={(novaData) => {
-                setEditedDataAplicacao(novaData);
-                if (erroEditarVacina) setErroEditarVacina(null);
-                if (campoErroEditarVacina === "dataAplicacao") {
-                  setCampoErroEditarVacina(null);
-                }
-              }}
-              placeholder="Data Aplicação"
-              temErro={campoErroEditarVacina === "dataAplicacao"}
-            />
-
-            <SeletorData
-              valor={editedDataReforco}
-              aoMudar={(novaData) => {
-                setEditedDataReforco(novaData);
-                if (erroEditarVacina) setErroEditarVacina(null);
-                if (campoErroEditarVacina === "dataReforco") {
-                  setCampoErroEditarVacina(null);
-                }
-              }}
-              placeholder="Data Reforço"
-              temErro={campoErroEditarVacina === "dataReforco"}
-            />
-
-            <TextInput
-              placeholder="Veterinário"
-              placeholderTextColor={colors.textSecondary}
-              value={editedVeterinario}
-              onChangeText={setEditedVeterinario}
-              style={styles.input}
-            />
-
-            {erroEditarVacina && (
-              <Text style={styles.modalInlineError}>{erroEditarVacina}</Text>
-            )}
-
-            <View style={styles.modalButtons}>
-              <TouchableOpacity
-                style={[styles.modalButton, styles.modalCancelButton]}
-                onPress={fecharModalEditarVacina}
-              >
-                <Text style={styles.modalCancelText}>Cancelar</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.modalButton, styles.modalPrimaryButton]}
-                onPress={saveEditedVacina}
-              >
-                <Text style={styles.modalButtonText}>Salvar</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+        editedNomeVacina={editedNomeVacina}
+        editedDataAplicacao={editedDataAplicacao}
+        editedDataReforco={editedDataReforco}
+        editedVeterinario={editedVeterinario}
+        erroEditarVacina={erroEditarVacina}
+        campoErroEditarVacina={campoErroEditarVacina}
+        onChangeNomeVacina={(texto) => {
+          setEditedNomeVacina(texto);
+          if (erroEditarVacina) setErroEditarVacina(null);
+          if (campoErroEditarVacina === "nome") setCampoErroEditarVacina(null);
+        }}
+        onChangeDataAplicacao={(novaData) => {
+          setEditedDataAplicacao(novaData);
+          if (erroEditarVacina) setErroEditarVacina(null);
+          if (campoErroEditarVacina === "dataAplicacao") {
+            setCampoErroEditarVacina(null);
+          }
+        }}
+        onChangeDataReforco={(novaData) => {
+          setEditedDataReforco(novaData);
+          if (erroEditarVacina) setErroEditarVacina(null);
+          if (campoErroEditarVacina === "dataReforco") {
+            setCampoErroEditarVacina(null);
+          }
+        }}
+        onChangeVeterinario={setEditedVeterinario}
+        onSalvar={saveEditedVacina}
+        onFechar={fecharModalEditarVacina}
+      />
     </View>
   );
 }

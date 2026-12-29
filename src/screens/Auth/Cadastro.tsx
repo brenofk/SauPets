@@ -17,6 +17,7 @@ import { useTheme } from "../../contexts/ThemeContext";
 import ModalFeedback, { TipoFeedback } from "../../components/ModalFeedback";
 import { BarraAcessibilidadeAuth } from "../../components/BarraAcessibilidadeAuth";
 import { MensagemErroCampo } from "../../components/MensagemErroCampo";
+import { IndicadorForcaSenha } from "../../components/IndicadorForcaSenha";
 import { formatarTelefoneDdi } from "../../utils/formatadores";
 import {
   avaliarForcaSenha,
@@ -247,32 +248,7 @@ export default function Cadastro({ navigation }: any) {
             </TouchableOpacity>
           </View>
 
-          {senha.length > 0 && (
-            <View style={styles.feedbackContainer}>
-              <View style={styles.barBackground}>
-                <View
-                  style={[
-                    styles.barFill,
-                    { width: `${analiseSenha.progresso}%`, backgroundColor: analiseSenha.cor },
-                  ]}
-                />
-              </View>
-              <Text style={[styles.strengthLabel, { color: analiseSenha.cor }]}>
-                {analiseSenha.label}
-              </Text>
-              {analiseSenha.requisitos.map((req, index) => (
-                <Text
-                  key={index}
-                  style={[
-                    styles.checklistItem,
-                    { color: req.valido ? colors.primary : colors.textSecondary },
-                  ]}
-                >
-                  {req.valido ? "✓" : "•"} {req.texto}
-                </Text>
-              ))}
-            </View>
-          )}
+          <IndicadorForcaSenha senha={senha} />
 
           <Text style={styles.label}>Confirmar senha</Text>
           <View style={styles.passwordContainer}>

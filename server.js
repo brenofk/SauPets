@@ -203,7 +203,11 @@ const refreshLimiter = rateLimit({
 // Helpers de Autenticação (JWT + Cookies HttpOnly)
 // =======================
 function gerarTokens(usuario) {
-  const payload = { id: usuario.id, email: usuario.email };
+  const payload = {
+    id: usuario.id,
+    email: usuario.email,
+    tokenVersion: usuario.tokenVersion ?? 0,
+  };
   const accessToken = jwt.sign(payload, JWT_SECRET, {
     expiresIn: ACCESS_TOKEN_EXPIRES_IN,
   });
@@ -260,13 +264,37 @@ function autenticarToken(req, res, next) {
       .json({ error: "Token de autenticação não fornecido." });
   }
 
-  jwt.verify(token, JWT_SECRET, (err, decoded) => {
+  jwt.verify(token, JWT_SECRET, async (err, decoded) => {
     if (err) {
       return res.status(401).json({ error: "Token inválido ou expirado." });
     }
-    req.user = decoded;
-    next();
+    try {
+      const usuario = await prisma.usuario.findUnique({
+        where: { id: Number(decoded.id) },
+        select: { id: true, tokenVersion: true },
+      });
+      if (!usuario || decoded.tokenVersion !== usuario.tokenVersion) {
+        return res.status(401).json({ error: "Token inválido ou expirado." });
+      }
+      req.user = decoded;
+      next();
+    } catch (dbError) {
+      logErro("Erro ao validar tokenVersion", dbError);
+      return res.status(500).json({ error: "Erro ao validar autenticação." });
+    }
   });
+}
+
+function exigirMesmoUsuario(
+  paramName = "id",
+  mensagem = "Acesso negado: recurso pertence a outro usuário."
+) {
+  return (req, res, next) => {
+    if (Number(req.params[paramName]) !== Number(req.user.id)) {
+      return res.status(403).json({ error: mensagem });
+    }
+    next();
+  };
 }
 
 // =======================
@@ -654,6 +682,7 @@ app.post("/login", loginLimiter, async (req, res) => {
         cpf: true,
         foto_url: true,
         senha: true,
+        tokenVersion: true,
       },
     });
     if (!usuario) {
@@ -694,7 +723,7 @@ app.post("/refresh", refreshLimiter, (req, res) => {
     return res.status(401).json({ error: "Refresh token não fornecido." });
   }
 
-  jwt.verify(refreshToken, JWT_REFRESH_SECRET, (err, decoded) => {
+  jwt.verify(refreshToken, JWT_REFRESH_SECRET, async (err, decoded) => {
     if (err) {
       limparCookiesAuth(res);
       return res
@@ -702,14 +731,31 @@ app.post("/refresh", refreshLimiter, (req, res) => {
         .json({ error: "Refresh token inválido ou expirado." });
     }
 
-    const novos = gerarTokens({ id: decoded.id, email: decoded.email });
-    definirCookiesAuth(res, novos.accessToken, novos.refreshToken);
+    try {
+      const usuario = await prisma.usuario.findUnique({
+        where: { id: Number(decoded.id) },
+        select: { id: true, email: true, tokenVersion: true },
+      });
 
-    return res.json({
-      token: novos.accessToken,
-      accessToken: novos.accessToken,
-      refreshToken: novos.refreshToken,
-    });
+      if (!usuario || decoded.tokenVersion !== usuario.tokenVersion) {
+        limparCookiesAuth(res);
+        return res
+          .status(403)
+          .json({ error: "Refresh token inválido ou expirado." });
+      }
+
+      const novos = gerarTokens(usuario);
+      definirCookiesAuth(res, novos.accessToken, novos.refreshToken);
+
+      return res.json({
+        token: novos.accessToken,
+        accessToken: novos.accessToken,
+        refreshToken: novos.refreshToken,
+      });
+    } catch (dbError) {
+      logErro("Erro ao renovar sessão", dbError);
+      return res.status(500).json({ error: "Erro ao renovar sessão." });
+    }
   });
 });
 
@@ -720,14 +766,8 @@ app.post("/logout", (_req, res) => {
 });
 
 // Buscar usuário por ID (protegido + anti-IDOR)
-app.get("/usuarios/:id", autenticarToken, async (req, res) => {
+app.get("/usuarios/:id", autenticarToken, exigirMesmoUsuario("id"), async (req, res) => {
   try {
-    if (Number(req.params.id) !== Number(req.user.id)) {
-      return res
-        .status(403)
-        .json({ error: "Acesso negado: recurso pertence a outro usuário." });
-    }
-
     const usuario = await prisma.usuario.findUnique({
       where: { id: Number(req.user.id) },
       select: {
@@ -754,15 +794,8 @@ app.get("/usuarios/:id", autenticarToken, async (req, res) => {
 });
 
 // Atualizar dados do usuário (protegido + anti-IDOR)
-app.put("/usuarios/:id", autenticarToken, async (req, res) => {
+app.put("/usuarios/:id", autenticarToken, exigirMesmoUsuario("id"), async (req, res) => {
   try {
-    const { id } = req.params;
-    if (Number(id) !== Number(req.user.id)) {
-      return res
-        .status(403)
-        .json({ error: "Acesso negado: recurso pertence a outro usuário." });
-    }
-
     const { nome, email, telefone, senha, cpf, foto_url } = req.body;
 
     const fotoUrlNormalizada =
@@ -886,15 +919,8 @@ app.put("/usuarios/:id", autenticarToken, async (req, res) => {
 });
 
 // Deletar usuário (protegido + anti-IDOR)
-app.delete("/usuarios/:id", autenticarToken, async (req, res) => {
+app.delete("/usuarios/:id", autenticarToken, exigirMesmoUsuario("id"), async (req, res) => {
   try {
-    const { id } = req.params;
-    if (Number(id) !== Number(req.user.id)) {
-      return res
-        .status(403)
-        .json({ error: "Acesso negado: recurso pertence a outro usuário." });
-    }
-
     const usuarioExistente = await prisma.usuario.findUnique({
       where: { id: Number(req.user.id) },
       select: { id: true },
@@ -1023,15 +1049,13 @@ app.post("/pets", autenticarToken, async (req, res) => {
   }
 });
 
-app.get("/pets/:usuarioId", autenticarToken, async (req, res) => {
-  try {
-    if (Number(req.params.usuarioId) !== Number(req.user.id)) {
-      return res
-        .status(403)
-        .json({ error: "Acesso negado: pets pertencem a outro usuário." });
-    }
-
-    const pets = await prisma.pet.findMany({
+app.get(
+  "/pets/:usuarioId",
+  autenticarToken,
+  exigirMesmoUsuario("usuarioId", "Acesso negado: pets pertencem a outro usuário."),
+  async (req, res) => {
+    try {
+      const pets = await prisma.pet.findMany({
       where: { usuario_id: Number(req.user.id) },
     });
     res.json(pets);
@@ -1177,15 +1201,13 @@ app.post("/vacinas", autenticarToken, async (req, res) => {
 });
 
 // Listar vacinas de um usuário
-app.get("/vacinas/:usuarioId", autenticarToken, async (req, res) => {
-  try {
-    if (Number(req.params.usuarioId) !== Number(req.user.id)) {
-      return res
-        .status(403)
-        .json({ error: "Acesso negado: vacinas pertencem a outro usuário." });
-    }
-
-    const vacinas = await prisma.vacina.findMany({
+app.get(
+  "/vacinas/:usuarioId",
+  autenticarToken,
+  exigirMesmoUsuario("usuarioId", "Acesso negado: vacinas pertencem a outro usuário."),
+  async (req, res) => {
+    try {
+      const vacinas = await prisma.vacina.findMany({
       where: { pet: { usuario_id: Number(req.user.id) } },
       include: { pet: { select: { nome: true } } },
     });
@@ -1431,13 +1453,17 @@ app.post("/redefinir-senha", redefinirSenhaLimiter, async (req, res) => {
     await prisma.$transaction([
       prisma.usuario.update({
         where: { id: usuario.id },
-        data: { senha: novaSenhaHash },
+        data: {
+          senha: novaSenhaHash,
+          tokenVersion: { increment: 1 },
+        },
       }),
       prisma.resetSenha.deleteMany({
         where: { usuario_id: usuario.id },
       }),
     ]);
 
+    limparCookiesAuth(res);
     return res.status(200).json({ message: "Senha redefinida com sucesso!" });
   } catch (error) {
     logErro("Erro em POST /redefinir-senha", error);
