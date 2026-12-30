@@ -6,7 +6,7 @@ Este documento detalha a arquitetura técnica, as decisões arquiteturais (ADRs)
 
 ## 1. Visão Geral da Arquitetura
 
-O **SauPet** adota uma arquitetura cliente-servidor desacoplada, onde um único frontend em **React Native + Expo** atende dispositivos móveis (Android/iOS) e navegadores Web, comunicando-se via HTTP/JSON autenticado com uma API REST própria em **Node.js + Express + Prisma**. O **Supabase** é utilizado apenas como infraestrutura de **banco de dados relacional (PostgreSQL)** e **armazenamento de imagens (Storage/Bucket)** — o Supabase Auth **não** é utilizado.
+O **SauPet** adota uma arquitetura cliente-servidor desacoplada, onde um único frontend em **React Native + Expo** atende dispositivos móveis (Android/iOS) e navegadores Web, comunicando-se via HTTP/JSON autenticado com uma API REST própria em **Node.js + Express + Prisma**. O **Supabase** é utilizado apenas como infraestrutura de **banco de dados relacional (PostgreSQL)** e **armazenamento privado de imagens (Storage/Bucket)** — o Supabase Auth **não** é utilizado.
 
 ```mermaid
 flowchart LR
@@ -19,15 +19,15 @@ flowchart LR
     end
 
     subgraph Server ["Backend API (Node.js + Express)"]
-        AUTH["Middleware JWT Próprio (Cookie/Bearer), CORS Credentials & Rate Limit"]
-        ROUTES["Rotas REST (/login, /refresh, /logout, /esqueci-senha, /redefinir-senha, /usuarios, /pets, /vacinas)"]
+        AUTH["Middleware JWT Próprio (Cookie/Bearer + tokenVersion), trust proxy, CORS Credentials & Rate Limit"]
+        ROUTES["Rotas REST (/login, /refresh, /logout, /esqueci-senha, /redefinir-senha, /upload, /usuarios, /pets, /vacinas)"]
         SWAGGER["Swagger UI (/api-docs)"]
         AUTH --> ROUTES
     end
 
     subgraph External ["Serviços Externos"]
         SMTP["Gmail SMTP (Nodemailer)"]
-        BUCKET["Supabase Storage (Bucket de Imagens)"]
+        BUCKET["Supabase Storage (Bucket Privado saupets-arquivos)"]
     end
 
     subgraph Data ["Persistência"]
@@ -54,9 +54,9 @@ flowchart LR
 | **Linguagem** | TypeScript / JavaScript (ES6+) |
 | **Navegação** | React Navigation (`@react-navigation/native-stack`) |
 | **Ícones e Gráficos Vetoriais** | `@expo/vector-icons` (`Ionicons` / `Feather`) e `react-native-svg` |
-| **Backend e API REST** | Node.js, Express, JWT (`jsonwebtoken`), `cookie-parser`, `bcrypt`, `express-rate-limit`, `nodemailer` (Gmail SMTP) |
+| **Backend e API REST** | Node.js, Express, JWT (`jsonwebtoken`), `cookie-parser`, `bcrypt`, `express-rate-limit`, `multer`, `nodemailer` (Gmail SMTP) |
 | **Banco de Dados e ORM** | Prisma ORM (`@prisma/client`) com **PostgreSQL hospedado no Supabase** (via pooler PgBouncer) |
-| **Armazenamento de Arquivos** | **Supabase Storage (Bucket)** para fotos de perfil dos pets |
+| **Armazenamento de Arquivos** | **Supabase Storage** (bucket privado `saupets-arquivos`, máx. 5 MB, JPEG/PNG/WebP) para fotos de perfil de usuários e pets |
 | **Testes Automatizados (E2E)** | Playwright (`@playwright/test`) com TypeScript para fluxos Web |
 | **Documentação** | Markdown (`docs/`), LaTeX e Swagger UI (`/api-docs`) |
 
@@ -67,13 +67,17 @@ flowchart LR
 ```text
 SauPets/
 ├─ App.tsx
-├─ server.js               # Servidor Express, cookies HttpOnly, JWT, rate limit, Nodemailer e rotas REST
+├─ server.js               # Servidor Express, cookies HttpOnly, JWT, rate limit, upload seguro, Nodemailer e rotas REST
 ├─ swagger.js              # Especificação OpenAPI 3.0 para o Swagger UI
 ├─ playwright.config.ts    # Configuração dos testes E2E (Playwright)
 ├─ prisma/
 │  └─ schema.prisma        # Modelagem das entidades e relacionamentos
-├─ tests/
-│  └─ cadastro.spec.ts     # Teste E2E de cadastro e validação de CPF
+├─ tests/                  # Suíte E2E (cadastro, login, pets, vacinas e exclusao-conta)
+│  ├─ cadastro.spec.ts
+│  ├─ login.spec.ts
+│  ├─ pets.spec.ts
+│  ├─ vacinas.spec.ts
+│  └─ exclusao-conta.spec.ts
 ├─ docs/
 │  ├─ requisitos.md        # Requisitos funcionais, não funcionais e regras de negócio
 │  └─ arquitetura.md       # Arquitetura, ADRs, DER e contratos da API
@@ -124,14 +128,14 @@ SauPets/
 - **Consequência:** Experiência nativa de aplicação desktop na Web sem comprometer a ergonomia em smartphones e tablets, eliminando código duplicado nas telas internas.
 
 ### ADR 06 — Testes End-to-End (E2E) com Playwright
-- **Contexto:** Validar manualmente fluxos críticos da interface Web e sua integração com a API (como cadastro, validação de CPF e erros de formulário) a cada alteração é lento e sujeito a regressões.
-- **Decisão:** Adotar o **Playwright** (`@playwright/test` em TypeScript) com testes organizados em `tests/` (iniciando por `tests/cadastro.spec.ts`), gerando dinamicamente CPF válido e e-mail único a cada execução. Relatórios, vídeos e caches (`test-results/`, `playwright-report/`) ficam excluídos do Git via `.gitignore`.
+- **Contexto:** Validar manualmente fluxos críticos da interface Web e sua integração com a API (como cadastro, login, CRUD de pets/vacinas e exclusão de conta) a cada alteração é lento e sujeito a regressões.
+- **Decisão:** Adotar o **Playwright** (`@playwright/test` em TypeScript) com testes organizados em `tests/`, gerando dinamicamente dados válidos e únicos quando necessário e executando sequencialmente (`workers: 1`) para respeitar o *rate limiting*. Relatórios, vídeos e caches (`test-results/`, `playwright-report/`) ficam excluídos do Git via `.gitignore`.
 - **Consequência:** Verificação automatizada e repetível dos fluxos Web em múltiplos navegadores, sem impactar o ambiente de produção (dependência de desenvolvimento).
 
 ### ADR 07 — Autenticação Híbrida Própria com Cookies `HttpOnly` (Web), `expo-secure-store` (Mobile) e Refresh Token
 - **Contexto:** Armazenar um único JWT de longa duração (7 dias) em `localStorage` (Web) ou `AsyncStorage` (Mobile) expunha a sessão a ataques XSS na Web e ao armazenamento em texto simples em dispositivos móveis.
-- **Decisão:** Manter a autenticação 100% própria no `server.js` (sem utilizar o Supabase Auth) com um par de tokens JWT *stateless* e segredos distintos (`JWT_SECRET` e `JWT_REFRESH_SECRET`): `access_token` curto (**15 minutos**) e `refresh_token` (**7 dias**). Na **Web**, os tokens trafegam exclusivamente via cookies `HttpOnly` (`SameSite=Lax`, `Secure` em produção, cookie de refresh restrito a `path: "/refresh"`). No **Mobile**, os tokens são persistidos no cofre criptografado via `expo-secure-store` (`src/utils/tokenStorage.ts`) e enviados via header `Authorization: Bearer`. O `authFetch` realiza renovação automática transparente em respostas `HTTP 401` (mantendo a sessão ativa em `HTTP 403` anti-IDOR).
-- **Consequência:** Eliminação do armazenamento de JWT em `localStorage`/`AsyncStorage`, mitigação de XSS e redução da janela de exposição de tokens comprometidos. No backend, exige `cookie-parser`, CORS com `credentials: true` e a variável de ambiente `JWT_REFRESH_SECRET` (mínimo de 32 caracteres em produção). Não há alteração no schema do banco de dados.
+- **Decisão:** Manter a autenticação 100% própria no `server.js` (sem utilizar o Supabase Auth) com um par de tokens JWT e segredos distintos (`JWT_SECRET` e `JWT_REFRESH_SECRET`): `access_token` curto (**15 minutos**) e `refresh_token` (**7 dias**), ambos validados contra `tokenVersion` no banco. Na **Web**, os tokens trafegam exclusivamente via cookies `HttpOnly` (`SameSite=Lax`, `Secure` em produção, cookie de refresh restrito a `path: "/refresh"`). No **Mobile**, os tokens são persistidos no cofre criptografado via `expo-secure-store` (`src/utils/tokenStorage.ts`) e enviados via header `Authorization: Bearer`. O `authFetch` realiza renovação automática transparente em respostas `HTTP 401` (mantendo a sessão ativa em `HTTP 403` anti-IDOR).
+- **Consequência:** Eliminação do armazenamento de JWT em `localStorage`/`AsyncStorage`, mitigação de XSS, revogação imediata de sessões antigas via `tokenVersion` (ex.: após redefinição de senha) e redução da janela de exposição de tokens comprometidos.
 
 ### ADR 08 — Sistema Global de Acessibilidade e Temas (`ThemeContext.tsx` e `BarraAcessibilidadeAuth.tsx`)
 - **Contexto:** Usuários com daltonismo, baixa visão, acromatopsia ou sensibilidade à luz precisavam de adaptações visuais tanto nas telas internas quanto antes do login, sem afetar a segurança de sessão.
@@ -145,14 +149,19 @@ SauPets/
 
 ### ADR 10 — Recuperação de Senha com Código de 6 Dígitos via E-mail (`ResetSenha` e `nodemailer`)
 - **Contexto:** A autenticação do SauPet é própria (Prisma + `bcrypt` + JWT), inviabilizando o uso direto do Supabase Auth sem migrar toda a base de usuários. Além disso, links de redefinição exigiriam *deep links* e tratamento distinto entre `localhost`, produção e apps móveis.
-- **Decisão:** Implementar o fluxo nativamente no `server.js` usando `nodemailer` com Gmail SMTP (credenciais via `.env`: `EMAIL_USER` e `EMAIL_PASS` com Senha de App) e o modelo `ResetSenha` no Prisma. O código aleatório de **6 dígitos** (`crypto.randomInt`) é armazenado apenas como hash **SHA-256** com validade de **15 minutos**, limite de **5 tentativas** e comparação via `crypto.timingSafeEqual`. A rota `POST /esqueci-senha` sempre retorna `200 OK` com mensagem genérica (anti-enumeração). Em `POST /redefinir-senha`, a verificação `bcrypt.compare(novaSenha, usuario.senha)` roda somente após validar o código de 6 dígitos (bloqueando reutilização da própria senha sem invalidar o código ativo), e a atualização + remoção do registro ocorrem em `prisma.$transaction`.
-- **Consequência:** Experiência uniforme em Android, iOS e Web sem *deep links*, proteção contra força bruta e enumeração de contas, e reutilização do mesmo padrão visual/validação de senha forte de `Cadastro.tsx` em `EsqueciSenha.tsx`.
+- **Decisão:** Implementar o fluxo nativamente no `server.js` usando `nodemailer` com Gmail SMTP (credenciais via `.env`: `EMAIL_USER` e `EMAIL_PASS` com Senha de App) e o modelo `ResetSenha` no Prisma. O código aleatório de **6 dígitos** (`crypto.randomInt`) é armazenado apenas como hash **SHA-256** com validade de **15 minutos**, limite de **5 tentativas** e comparação via `crypto.timingSafeEqual`. A rota `POST /esqueci-senha` sempre retorna `200 OK` com mensagem genérica (anti-enumeração). Em `POST /redefinir-senha`, a verificação `bcrypt.compare(novaSenha, usuario.senha)` roda somente após validar o código de 6 dígitos (bloqueando reutilização da própria senha sem invalidar o código ativo), e a atualização de senha + incremento de `tokenVersion` + remoção do registro ocorrem em `prisma.$transaction`.
+- **Consequência:** Experiência uniforme em Android, iOS e Web sem *deep links*, proteção contra força bruta e enumeração de contas, revogação de sessões abertas em outros dispositivos e reutilização do padrão visual/validação de senha forte de `Cadastro.tsx` em `EsqueciSenha.tsx`.
+
+### ADR 11 — Armazenamento Privado no Supabase Storage com URLs Assinadas e `trust proxy`
+- **Contexto:** Anteriormente o bucket `pets` era público e armazenava tanto fotos dos pets quanto fotos de perfil dos usuários, permitindo acesso direto por link sem autenticação e salvando URLs fixas no banco. Além disso, em plataformas de deploy com proxy reverso, o *rate limiting* depende do IP real do cliente.
+- **Decisão:** Migrar para o bucket privado **`saupets-arquivos`** (limite de **5 MB**, MIME types restritos a `image/jpeg`, `image/png` e `image/webp`), validar os *magic bytes* do arquivo no backend (`server.js`), persistir apenas o caminho relativo (`<usuarioId>/<uuid>.<ext>`) na coluna `foto_url` e gerar URLs assinadas temporárias (`createSignedUrl`, validade de **1 hora**) nas respostas da API. Em produção, habilitar `app.set("trust proxy", 1)`.
+- **Consequência:** Fotos de tutores e pets deixam de ficar expostas publicamente, a troca de nome ou domínio do bucket não exige migração das URLs no banco e o *rate limiting* por IP permanece preciso atrás de proxies reversos.
 
 ---
 
 ## 5. Modelagem de Dados e Segurança
 
-O backend utiliza **Prisma ORM** conectado a um banco **PostgreSQL hospedado no Supabase** (via pooler PgBouncer). As fotos dos pets são armazenadas no **Supabase Storage (Bucket)**, sendo salva no banco apenas a URL correspondente (`foto_url`). A autenticação permanece totalmente desacoplada do Supabase Auth: as senhas dos usuários são criptografadas pelo próprio backend com **bcrypt** (10 *salt rounds*) após validação de força mínima (12 caracteres, maiúscula, minúscula, número e símbolo). Os códigos de recuperação de senha são armazenados apenas como hash **SHA-256** em `ResetSenha`, com expiração de **15 minutos**, limite de **5 tentativas** e comparação em tempo constante (`crypto.timingSafeEqual`). O sistema também valida os dígitos verificadores do CPF, protege endpoints sensíveis contra abuso com `express-rate-limit` (retornando HTTP `429` ao exceder o limite) e exige autenticação via **JWT** (`access_token` de 15m e `refresh_token` de 7d, assinados com `JWT_SECRET` e `JWT_REFRESH_SECRET`) em todas as rotas privadas, retornando `401` para token ausente/expirado e `403` para violações de autorização (anti-IDOR).
+O backend utiliza **Prisma ORM** conectado a um banco **PostgreSQL hospedado no Supabase** (via pooler PgBouncer). As fotos de usuários e pets são armazenadas no bucket privado **`saupets-arquivos`** do **Supabase Storage**, sendo salvo no banco apenas o caminho relativo (`foto_url`), convertido em URL assinada temporária (`createSignedUrl`, 1 hora) nas respostas da API. A autenticação permanece totalmente desacoplada do Supabase Auth: as senhas dos usuários são criptografadas pelo próprio backend com **bcrypt** (10 *salt rounds*) após validação de força mínima (12 caracteres, maiúscula, minúscula, número e símbolo). Os códigos de recuperação de senha são armazenados apenas como hash **SHA-256** em `ResetSenha`, com expiração de **15 minutos**, limite de **5 tentativas** e comparação em tempo constante (`crypto.timingSafeEqual`). O sistema também valida os dígitos verificadores do CPF, protege endpoints sensíveis contra abuso com `express-rate-limit` (retornando HTTP `429` ao exceder o limite) e exige autenticação via **JWT** (`access_token` de 15m e `refresh_token` de 7d, assinados com `JWT_SECRET` e `JWT_REFRESH_SECRET` e verificados contra `tokenVersion`) em todas as rotas privadas, retornando `401` para token ausente/expirado/invalidado e `403` para violações de autorização (anti-IDOR). A chave privilegiada `SUPABASE_SERVICE_ROLE_KEY` é restrita ao backend, e em produção o Express ativa `app.set("trust proxy", 1)`.
 
 ### Diagrama Entidade-Relacionamento (DER)
 
@@ -169,6 +178,8 @@ erDiagram
         string email UK
         string telefone
         string senha
+        string foto_url
+        int tokenVersion
     }
 
     RESET_SENHA {
@@ -211,6 +222,8 @@ erDiagram
 | `email` | `String` | E-mail de acesso (único e obrigatório). |
 | `telefone` | `String` | Telefone numérico de contato do tutor (obrigatório). |
 | `senha` | `String` | Hash criptográfico gerado via `bcrypt`. |
+| `foto_url` | `String?` | Caminho relativo da foto de perfil do tutor no bucket privado `saupets-arquivos` (opcional). |
+| `tokenVersion` | `Int` | Versão dos tokens JWT do usuário (padrão `0`), incrementada para invalidar sessões antigas após redefinição de senha. |
 
 #### Tabela: `ResetSenha`
 | Campo | Tipo | Descrição e Restrições |
@@ -230,7 +243,7 @@ erDiagram
 | `tipo` | `String` | Espécie do animal (*Cachorro* ou *Gato*, obrigatório). |
 | `sexo` | `String` | Sexo do animal (`M` ou `F`, obrigatório). |
 | `peso` | `Float?` | Peso em quilogramas padronizado com ponto decimal (opcional). |
-| `foto_url` | `String?` | URL da imagem de perfil do pet armazenada no Supabase Storage (opcional). |
+| `foto_url` | `String?` | Caminho relativo da imagem do pet no bucket privado `saupets-arquivos` (opcional). |
 | `usuario_id` | `Int (FK)` | Chave estrangeira referenciando `Usuario(id)`. |
 
 #### Tabela: `Vacina`
@@ -248,23 +261,24 @@ erDiagram
 ## 6. Contratos da API REST e Navegação
 
 ### 6.1 Endpoints do Servidor (`server.js`)
-Exceto pelas rotas públicas de cadastro, login, renovação de sessão, logout e recuperação de senha (`/esqueci-senha` e `/redefinir-senha`), todos os endpoints exigem autenticação via **cookie `HttpOnly` (`access_token`)** na Web ou cabeçalho **`Authorization: Bearer <accessToken>`** no Mobile, e estão documentados interativamente em `http://localhost:3000/api-docs`:
+Exceto pelas rotas públicas de cadastro, login, renovação de sessão, logout e recuperação de senha (`/esqueci-senha` e `/redefinir-senha`), todos os endpoints exigem autenticação via **cookie `HttpOnly` (`access_token`)** na Web ou cabeçalho **`Authorization: Bearer <accessToken>`** no Mobile, e estão documentados interativamente em `http://localhost:3000/api-docs` (apenas fora de produção):
 
 | Método | Endpoint | Finalidade e Payload Principal |
 | :--- | :--- | :--- |
 | `POST` | `/usuarios` | Cadastra novo tutor (`nome, cpf, email, telefone, senha`). Valida CPF e aplica *rate limit* (`429`). Retorna `201 Created`. |
-| `POST` | `/login` | Autentica o tutor via `email` e `senha` com *rate limit*. Define cookies `HttpOnly` (`access_token` 15m e `refresh_token` 7d) e retorna perfil + tokens no JSON (`200 OK`) ou `401`. |
+| `POST` | `/login` | Autentica o tutor via `email` e `senha` com *rate limit*. Define cookies `HttpOnly` (`access_token` 15m e `refresh_token` 7d) e retorna perfil (com `foto_url` assinada) + tokens no JSON (`200 OK`) ou `401`. |
 | `POST` | `/refresh` | Renova o par de tokens usando o cookie `refresh_token` (Web) ou `refreshToken` no body (Mobile), com *rate limit* (`429`). Limpa os cookies em caso de token inválido/expirado (`403`). |
 | `POST` | `/logout` | Encerra a sessão no navegador limpando os cookies `access_token` e `refresh_token`. |
 | `POST` | `/esqueci-senha` | Recebe `{ email }` com *rate limit* (5 req / 15 min). Gera código de 6 dígitos, salva hash SHA-256 em `ResetSenha` (validade 15m), envia e-mail via Nodemailer (Gmail SMTP) e sempre retorna `200 OK` com mensagem genérica. |
-| `POST` | `/redefinir-senha` | Recebe `{ email, codigo, novaSenha }` com *rate limit* (10 req / 15 min). Valida código (`timingSafeEqual`), expiração e tentativas (`< 5`), bloqueia reutilização da senha atual (`bcrypt.compare` após validar o código), atualiza a senha e apaga o registro em `prisma.$transaction`. |
-| `GET` | `/usuarios/:id` | Consulta os dados cadastrais de um tutor específico (protegida por JWT + anti-IDOR). |
-| `PUT` | `/usuarios/:id` | Atualiza perfil ou senha do tutor (reaplicando hash `bcrypt` se alterada). |
-| `DELETE` | `/usuarios/:id` | Remove permanentemente a conta do tutor, seus vínculos em cascata e limpa os cookies de sessão. |
-| `POST` | `/pets` | Cadastra um pet vinculado a `usuarioId` (`nome, tipo, sexo, peso, foto_url`). |
-| `GET` | `/pets/:usuarioId` | Lista todos os pets pertencentes ao tutor autenticado. |
-| `PUT` | `/pets/:id` | Atualiza os dados de um pet existente (exigindo `nome`, `tipo` e `sexo`). |
-| `DELETE` | `/pets/:id` | Exclui um pet e suas vacinas vinculadas. |
+| `POST` | `/redefinir-senha` | Recebe `{ email, codigo, novaSenha }` com *rate limit* (10 req / 15 min). Valida código (`timingSafeEqual`), expiração e tentativas (`< 5`), bloqueia reutilização da senha atual (`bcrypt.compare` após validar o código), atualiza a senha, incrementa `tokenVersion` e apaga o registro em `prisma.$transaction`. |
+| `POST` | `/upload` | Recebe imagem via `multipart/form-data` (campo `foto`, máx. 5 MB, JPEG/PNG/WebP), valida *magic bytes*, aplica *rate limit* (20 req / 15 min), envia ao bucket privado `saupets-arquivos` e retorna `{ url, path }` com URL assinada válida por 1 hora. |
+| `GET` | `/usuarios/:id` | Consulta os dados cadastrais de um tutor específico (protegida por JWT + anti-IDOR), retornando CPF mascarado e `foto_url` assinada. |
+| `PUT` | `/usuarios/:id` | Atualiza perfil, foto (salvando apenas o caminho relativo e removendo a foto antiga do bucket) ou senha do tutor (reaplicando hash `bcrypt` se alterada). |
+| `DELETE` | `/usuarios/:id` | Remove permanentemente a conta do tutor, seus vínculos em cascata, sua pasta no bucket `saupets-arquivos` e limpa os cookies de sessão. |
+| `POST` | `/pets` | Cadastra um pet vinculado a `usuarioId` (`nome, tipo, sexo, peso, foto_url`), salvando apenas o caminho relativo da imagem e retornando URL assinada. |
+| `GET` | `/pets/:usuarioId` | Lista todos os pets pertencentes ao tutor autenticado com `foto_url` assinada temporariamente. |
+| `PUT` | `/pets/:id` | Atualiza os dados ou foto de um pet existente (exigindo `nome`, `tipo` e `sexo`, removendo a foto antiga do bucket se substituída). |
+| `DELETE` | `/pets/:id` | Exclui um pet, suas vacinas vinculadas e sua foto do bucket. |
 | `POST` | `/vacinas` | Registra uma vacina vinculada a `pet_id` (`nome_vacina, data_aplicacao, data_reforco, veterinario`). |
 | `GET` | `/vacinas/:usuarioId` | Lista todas as vacinas dos pets de um usuário, incluindo o nome do pet. |
 | `PUT` | `/vacinas/:id` | Atualiza informações ou datas de uma vacina existente. |
