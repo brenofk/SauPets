@@ -16,6 +16,12 @@ import swaggerUi from "swagger-ui-express";
 import { swaggerDocument } from "./swagger.js";
 
 const app = express();
+const IS_PRODUCTION = process.env.NODE_ENV === "production";
+
+if (IS_PRODUCTION) {
+  app.set("trust proxy", 1);
+}
+
 const supabase =
   process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
     ? createClient(
@@ -23,10 +29,8 @@ const supabase =
         process.env.SUPABASE_SERVICE_ROLE_KEY
       )
     : null;
-const SUPABASE_BUCKET = process.env.SUPABASE_BUCKET || "pets";
-const SUPABASE_URL_BASE = process.env.SUPABASE_URL
-  ? process.env.SUPABASE_URL.replace(/\/+$/, "")
-  : "";
+const SUPABASE_BUCKET = process.env.SUPABASE_BUCKET || "saupets-arquivos";
+const SIGNED_URL_EXPIRES_IN = 3600; // 1 hora
 
 const MIME_EXTENSAO_MAP = {
   "image/jpeg": ".jpg",
@@ -54,7 +58,6 @@ const upload = multer({
 
 const prisma = new PrismaClient();
 const SALT_ROUNDS = 10;
-const IS_PRODUCTION = process.env.NODE_ENV === "production";
 
 const mailTransporter =
   process.env.EMAIL_USER && process.env.EMAIL_PASS
@@ -501,31 +504,45 @@ function validarMagicBytes(buffer, mimeType) {
   return false;
 }
 
-// Aceita apenas null ou URLs HTTPS do bucket oficial na pasta do próprio usuário
-function validarFotoUrl(url, userId) {
-  if (url === null) return true;
-  if (typeof url !== "string" || !SUPABASE_URL_BASE) return false;
-  if (!url.startsWith("https://") || url.includes("..")) return false;
+// Extrai o caminho relativo dentro do bucket (aceita path direto ou URL pública/assinada)
+function extrairCaminhoDoBucket(valor) {
+  if (!valor || typeof valor !== "string") return null;
+  const limpo = valor.trim();
+  if (!limpo || limpo.includes("..")) return null;
 
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol !== "https:") return false;
-  } catch {
-    return false;
+  if (!limpo.startsWith("http://") && !limpo.startsWith("https://")) {
+    return limpo.replace(/^\/+/, "");
   }
 
-  const prefixoEsperado = `${SUPABASE_URL_BASE}/storage/v1/object/public/${SUPABASE_BUCKET}/${Number(
-    userId
-  )}/`;
-  return url.startsWith(prefixoEsperado);
+  const match = limpo.match(
+    new RegExp(`/storage/v1/object/(?:public|sign)/${SUPABASE_BUCKET}/([^?]+)`)
+  );
+  return match ? decodeURIComponent(match[1]) : null;
 }
 
-function extrairCaminhoDoBucket(fotoUrl) {
-  if (!fotoUrl || typeof fotoUrl !== "string") return null;
-  const marcador = `/storage/v1/object/public/${SUPABASE_BUCKET}/`;
-  const indice = fotoUrl.indexOf(marcador);
-  if (indice === -1) return null;
-  return fotoUrl.slice(indice + marcador.length);
+// Aceita apenas null, caminho relativo ou URL do bucket na pasta do próprio usuário
+function validarFotoUrl(valor, userId) {
+  if (valor === null) return true;
+  if (typeof valor !== "string") return false;
+  const caminho = extrairCaminhoDoBucket(valor);
+  if (!caminho) return false;
+  return caminho.startsWith(`${Number(userId)}/`);
+}
+
+async function gerarUrlAssinada(valor) {
+  if (!valor || !supabase) return null;
+  const caminho = extrairCaminhoDoBucket(valor);
+  if (!caminho) return null;
+
+  const { data, error } = await supabase.storage
+    .from(SUPABASE_BUCKET)
+    .createSignedUrl(caminho, SIGNED_URL_EXPIRES_IN);
+
+  if (error) {
+    logErro("Erro ao gerar URL assinada", error);
+    return null;
+  }
+  return data.signedUrl;
 }
 
 async function removerFotosDoBucket(fotoUrls) {
@@ -666,7 +683,12 @@ app.post("/login", loginLimiter, async (req, res) => {
   try {
     const { email, senha } = req.body;
 
-    if (typeof email !== "string" || typeof senha !== "string" || !email.trim() || !senha) {
+    if (
+      typeof email !== "string" ||
+      typeof senha !== "string" ||
+      !email.trim() ||
+      !senha
+    ) {
       return res.status(400).json({ error: "E-mail e senha são obrigatórios." });
     }
 
@@ -703,7 +725,7 @@ app.post("/login", loginLimiter, async (req, res) => {
       email: usuario.email,
       telefone: usuario.telefone,
       cpf: mascararCpf(usuario.cpf),
-      foto_url: usuario.foto_url || null,
+      foto_url: await gerarUrlAssinada(usuario.foto_url),
       token: accessToken, // compatibilidade com clientes antigos
       accessToken,
       refreshToken,
@@ -766,179 +788,201 @@ app.post("/logout", (_req, res) => {
 });
 
 // Buscar usuário por ID (protegido + anti-IDOR)
-app.get("/usuarios/:id", autenticarToken, exigirMesmoUsuario("id"), async (req, res) => {
-  try {
-    const usuario = await prisma.usuario.findUnique({
-      where: { id: Number(req.user.id) },
-      select: {
-        id: true,
-        nome: true,
-        email: true,
-        telefone: true,
-        cpf: true,
-        foto_url: true,
-      },
-    });
-    if (!usuario) {
-      return res.status(404).json({ error: "Usuário não encontrado" });
-    }
+app.get(
+  "/usuarios/:id",
+  autenticarToken,
+  exigirMesmoUsuario("id"),
+  async (req, res) => {
+    try {
+      const usuario = await prisma.usuario.findUnique({
+        where: { id: Number(req.user.id) },
+        select: {
+          id: true,
+          nome: true,
+          email: true,
+          telefone: true,
+          cpf: true,
+          foto_url: true,
+        },
+      });
+      if (!usuario) {
+        return res.status(404).json({ error: "Usuário não encontrado" });
+      }
 
-    res.json({
-      ...usuario,
-      cpf: mascararCpf(usuario.cpf),
-    });
-  } catch (error) {
-    logErro("Erro ao buscar usuário", error);
-    res.status(500).json({ error: "Erro ao buscar usuário" });
+      res.json({
+        ...usuario,
+        cpf: mascararCpf(usuario.cpf),
+        foto_url: await gerarUrlAssinada(usuario.foto_url),
+      });
+    } catch (error) {
+      logErro("Erro ao buscar usuário", error);
+      res.status(500).json({ error: "Erro ao buscar usuário" });
+    }
   }
-});
+);
 
 // Atualizar dados do usuário (protegido + anti-IDOR)
-app.put("/usuarios/:id", autenticarToken, exigirMesmoUsuario("id"), async (req, res) => {
-  try {
-    const { nome, email, telefone, senha, cpf, foto_url } = req.body;
+app.put(
+  "/usuarios/:id",
+  autenticarToken,
+  exigirMesmoUsuario("id"),
+  async (req, res) => {
+    try {
+      const { nome, email, telefone, senha, cpf, foto_url } = req.body;
 
-    const fotoUrlNormalizada =
-      foto_url === undefined ? undefined : foto_url || null;
-    if (
-      fotoUrlNormalizada !== undefined &&
-      !validarFotoUrl(fotoUrlNormalizada, req.user.id)
-    ) {
-      return res.status(400).json({ error: "URL de foto inválida." });
-    }
-
-    const usuarioExistente = await prisma.usuario.findUnique({
-      where: { id: Number(req.user.id) },
-      select: {
-        id: true,
-        nome: true,
-        email: true,
-        telefone: true,
-        cpf: true,
-        senha: true,
-        foto_url: true,
-      },
-    });
-    if (!usuarioExistente) {
-      return res.status(404).json({ error: "Usuário não encontrado." });
-    }
-
-    if (nome !== undefined && !String(nome).trim()) {
-      return res.status(400).json({ error: "O nome não pode ser vazio." });
-    }
-
-    if (email !== undefined && !validarEmail(email)) {
-      return res.status(400).json({ error: "E-mail inválido." });
-    }
-
-    if (telefone !== undefined && !validarTelefone(telefone)) {
-      return res.status(400).json({ error: "Telefone inválido." });
-    }
-
-    const cpfNaoMascarado =
-      typeof cpf === "string" && cpf.trim() !== "" && !cpf.includes("*");
-    if (cpfNaoMascarado && !validarCpf(cpf)) {
-      return res.status(400).json({ error: "CPF inválido." });
-    }
-
-    const emailFinal =
-      email !== undefined ? email.trim().toLowerCase() : usuarioExistente.email;
-    const cpfNovo = cpfNaoMascarado ? cpf.trim() : usuarioExistente.cpf;
-
-    const conflito = await prisma.usuario.findFirst({
-      where: {
-        id: { not: Number(req.user.id) },
-        OR: [{ email: emailFinal }, { cpf: cpfNovo }],
-      },
-      select: { id: true },
-    });
-    if (conflito) {
-      return res
-        .status(409)
-        .json({ error: "E-mail ou CPF já está em uso por outro usuário." });
-    }
-
-    let senhaFinal = usuarioExistente.senha;
-    if (senha) {
-      if (!validarSenhaForte(senha)) {
-        return res.status(400).json({
-          error:
-            "A nova senha deve ter no mínimo 12 caracteres, maiúscula, minúscula, número e símbolo.",
-        });
+      const fotoUrlNormalizada =
+        foto_url === undefined ? undefined : foto_url || null;
+      if (
+        fotoUrlNormalizada !== undefined &&
+        !validarFotoUrl(fotoUrlNormalizada, req.user.id)
+      ) {
+        return res.status(400).json({ error: "URL de foto inválida." });
       }
-      senhaFinal = await bcrypt.hash(senha, SALT_ROUNDS);
-    }
 
-    const usuarioAtualizado = await prisma.usuario.update({
-      where: { id: Number(req.user.id) },
-      data: {
-        nome: nome !== undefined ? String(nome).trim() : usuarioExistente.nome,
-        email: emailFinal,
-        telefone:
-          telefone !== undefined
-            ? telefone.replace(/\D/g, "")
-            : usuarioExistente.telefone,
-        senha: senhaFinal,
-        cpf: cpfNovo,
-        foto_url:
-          fotoUrlNormalizada !== undefined
-            ? fotoUrlNormalizada
-            : usuarioExistente.foto_url,
-      },
-      select: {
-        id: true,
-        nome: true,
-        email: true,
-        telefone: true,
-        cpf: true,
-        foto_url: true,
-      },
-    });
+      const fotoPath =
+        fotoUrlNormalizada === undefined
+          ? undefined
+          : fotoUrlNormalizada
+            ? extrairCaminhoDoBucket(fotoUrlNormalizada)
+            : null;
 
-    if (
-      fotoUrlNormalizada !== undefined &&
-      usuarioExistente.foto_url &&
-      usuarioExistente.foto_url !== fotoUrlNormalizada
-    ) {
-      await removerFotosDoBucket(usuarioExistente.foto_url);
-    }
+      const usuarioExistente = await prisma.usuario.findUnique({
+        where: { id: Number(req.user.id) },
+        select: {
+          id: true,
+          nome: true,
+          email: true,
+          telefone: true,
+          cpf: true,
+          senha: true,
+          foto_url: true,
+        },
+      });
+      if (!usuarioExistente) {
+        return res.status(404).json({ error: "Usuário não encontrado." });
+      }
 
-    res.json({
-      ...usuarioAtualizado,
-      cpf: mascararCpf(usuarioAtualizado.cpf),
-    });
-  } catch (error) {
-    if (error?.code === "P2002") {
-      return res
-        .status(409)
-        .json({ error: "E-mail ou CPF já está em uso por outro usuário." });
+      if (nome !== undefined && !String(nome).trim()) {
+        return res.status(400).json({ error: "O nome não pode ser vazio." });
+      }
+
+      if (email !== undefined && !validarEmail(email)) {
+        return res.status(400).json({ error: "E-mail inválido." });
+      }
+
+      if (telefone !== undefined && !validarTelefone(telefone)) {
+        return res.status(400).json({ error: "Telefone inválido." });
+      }
+
+      const cpfNaoMascarado =
+        typeof cpf === "string" && cpf.trim() !== "" && !cpf.includes("*");
+      if (cpfNaoMascarado && !validarCpf(cpf)) {
+        return res.status(400).json({ error: "CPF inválido." });
+      }
+
+      const emailFinal =
+        email !== undefined ? email.trim().toLowerCase() : usuarioExistente.email;
+      const cpfNovo = cpfNaoMascarado ? cpf.trim() : usuarioExistente.cpf;
+
+      const conflito = await prisma.usuario.findFirst({
+        where: {
+          id: { not: Number(req.user.id) },
+          OR: [{ email: emailFinal }, { cpf: cpfNovo }],
+        },
+        select: { id: true },
+      });
+      if (conflito) {
+        return res
+          .status(409)
+          .json({ error: "E-mail ou CPF já está em uso por outro usuário." });
+      }
+
+      let senhaFinal = usuarioExistente.senha;
+      if (senha) {
+        if (!validarSenhaForte(senha)) {
+          return res.status(400).json({
+            error:
+              "A nova senha deve ter no mínimo 12 caracteres, maiúscula, minúscula, número e símbolo.",
+          });
+        }
+        senhaFinal = await bcrypt.hash(senha, SALT_ROUNDS);
+      }
+
+      const usuarioAtualizado = await prisma.usuario.update({
+        where: { id: Number(req.user.id) },
+        data: {
+          nome: nome !== undefined ? String(nome).trim() : usuarioExistente.nome,
+          email: emailFinal,
+          telefone:
+            telefone !== undefined
+              ? telefone.replace(/\D/g, "")
+              : usuarioExistente.telefone,
+          senha: senhaFinal,
+          cpf: cpfNovo,
+          foto_url:
+            fotoPath !== undefined ? fotoPath : usuarioExistente.foto_url,
+        },
+        select: {
+          id: true,
+          nome: true,
+          email: true,
+          telefone: true,
+          cpf: true,
+          foto_url: true,
+        },
+      });
+
+      if (
+        fotoPath !== undefined &&
+        usuarioExistente.foto_url &&
+        usuarioExistente.foto_url !== fotoPath
+      ) {
+        await removerFotosDoBucket(usuarioExistente.foto_url);
+      }
+
+      res.json({
+        ...usuarioAtualizado,
+        cpf: mascararCpf(usuarioAtualizado.cpf),
+        foto_url: await gerarUrlAssinada(usuarioAtualizado.foto_url),
+      });
+    } catch (error) {
+      if (error?.code === "P2002") {
+        return res
+          .status(409)
+          .json({ error: "E-mail ou CPF já está em uso por outro usuário." });
+      }
+      logErro("Erro ao atualizar usuário", error);
+      res.status(500).json({ error: "Erro ao atualizar usuário" });
     }
-    logErro("Erro ao atualizar usuário", error);
-    res.status(500).json({ error: "Erro ao atualizar usuário" });
   }
-});
+);
 
 // Deletar usuário (protegido + anti-IDOR)
-app.delete("/usuarios/:id", autenticarToken, exigirMesmoUsuario("id"), async (req, res) => {
-  try {
-    const usuarioExistente = await prisma.usuario.findUnique({
-      where: { id: Number(req.user.id) },
-      select: { id: true },
-    });
-    if (!usuarioExistente) {
-      return res.status(404).json({ error: "Usuário não encontrado" });
+app.delete(
+  "/usuarios/:id",
+  autenticarToken,
+  exigirMesmoUsuario("id"),
+  async (req, res) => {
+    try {
+      const usuarioExistente = await prisma.usuario.findUnique({
+        where: { id: Number(req.user.id) },
+        select: { id: true },
+      });
+      if (!usuarioExistente) {
+        return res.status(404).json({ error: "Usuário não encontrado" });
+      }
+
+      await prisma.usuario.delete({ where: { id: Number(req.user.id) } });
+      await limparPastaDoUsuario(req.user.id);
+      limparCookiesAuth(res);
+
+      res.json({ message: "Usuário deletado com sucesso" });
+    } catch (error) {
+      logErro("Erro ao deletar usuário", error);
+      res.status(500).json({ error: "Erro ao deletar usuário" });
     }
-
-    await prisma.usuario.delete({ where: { id: Number(req.user.id) } });
-    await limparPastaDoUsuario(req.user.id);
-    limparCookiesAuth(res);
-
-    res.json({ message: "Usuário deletado com sucesso" });
-  } catch (error) {
-    logErro("Erro ao deletar usuário", error);
-    res.status(500).json({ error: "Erro ao deletar usuário" });
   }
-});
+);
 
 // =======================
 // Upload de Fotos (Supabase Storage)
@@ -983,11 +1027,18 @@ app.post("/upload", autenticarToken, uploadLimiter, (req, res) => {
           .json({ error: "Erro ao salvar imagem no Supabase Storage." });
       }
 
-      const { data } = supabase.storage
+      const { data, error: signError } = await supabase.storage
         .from(SUPABASE_BUCKET)
-        .getPublicUrl(filePath);
+        .createSignedUrl(filePath, SIGNED_URL_EXPIRES_IN);
 
-      return res.status(201).json({ url: data.publicUrl, path: filePath });
+      if (signError) {
+        logErro("Erro ao assinar URL da imagem", signError);
+        return res
+          .status(500)
+          .json({ error: "Erro ao gerar link da imagem." });
+      }
+
+      return res.status(201).json({ url: data.signedUrl, path: filePath });
     } catch (error) {
       logErro("Erro inesperado no upload", error);
       return res.status(500).json({ error: "Erro ao processar upload." });
@@ -1015,15 +1066,16 @@ app.post("/pets", autenticarToken, async (req, res) => {
       !["M", "F"].includes(sexo)
     ) {
       return res.status(400).json({
-        error: "Nome, tipo de animal válido e sexo ('M' ou 'F') são obrigatórios.",
+        error:
+          "Nome, tipo de animal válido e sexo ('M' ou 'F') são obrigatórios.",
       });
     }
 
     const pesoValidado = normalizarPeso(peso);
     if (!pesoValidado.ok) {
-      return res
-        .status(400)
-        .json({ error: "O peso deve ser um número finito maior ou igual a zero." });
+      return res.status(400).json({
+        error: "O peso deve ser um número finito maior ou igual a zero.",
+      });
     }
 
     const fotoUrlNormalizada = foto_url ? foto_url : null;
@@ -1031,18 +1083,25 @@ app.post("/pets", autenticarToken, async (req, res) => {
       return res.status(400).json({ error: "URL de foto inválida." });
     }
 
+    const fotoPath = fotoUrlNormalizada
+      ? extrairCaminhoDoBucket(fotoUrlNormalizada)
+      : null;
+
     const novoPet = await prisma.pet.create({
       data: {
         nome: String(nome).trim(),
         tipo,
         sexo,
         peso: pesoValidado.valor ?? null,
-        foto_url: fotoUrlNormalizada,
+        foto_url: fotoPath,
         usuario_id: Number(req.user.id),
       },
     });
 
-    res.json(novoPet);
+    res.json({
+      ...novoPet,
+      foto_url: await gerarUrlAssinada(novoPet.foto_url),
+    });
   } catch (error) {
     logErro("Erro ao cadastrar pet", error);
     res.status(500).json({ error: "Erro ao cadastrar pet" });
@@ -1052,18 +1111,30 @@ app.post("/pets", autenticarToken, async (req, res) => {
 app.get(
   "/pets/:usuarioId",
   autenticarToken,
-  exigirMesmoUsuario("usuarioId", "Acesso negado: pets pertencem a outro usuário."),
+  exigirMesmoUsuario(
+    "usuarioId",
+    "Acesso negado: pets pertencem a outro usuário."
+  ),
   async (req, res) => {
     try {
       const pets = await prisma.pet.findMany({
-      where: { usuario_id: Number(req.user.id) },
-    });
-    res.json(pets);
-  } catch (error) {
-    logErro("Erro ao buscar pets", error);
-    res.status(500).json({ error: "Erro ao buscar pets" });
+        where: { usuario_id: Number(req.user.id) },
+      });
+
+      const petsComUrl = await Promise.all(
+        pets.map(async (pet) => ({
+          ...pet,
+          foto_url: await gerarUrlAssinada(pet.foto_url),
+        }))
+      );
+
+      res.json(petsComUrl);
+    } catch (error) {
+      logErro("Erro ao buscar pets", error);
+      res.status(500).json({ error: "Erro ao buscar pets" });
+    }
   }
-});
+);
 
 // Atualizar pet
 app.put("/pets/:id", autenticarToken, async (req, res) => {
@@ -1075,7 +1146,9 @@ app.put("/pets/:id", autenticarToken, async (req, res) => {
     if (!petExistente) return;
 
     if (nome !== undefined && !String(nome).trim()) {
-      return res.status(400).json({ error: "O nome do pet não pode ser vazio." });
+      return res
+        .status(400)
+        .json({ error: "O nome do pet não pode ser vazio." });
     }
 
     if (tipo !== undefined && !TIPOS_ANIMAL_VALIDOS.has(tipo)) {
@@ -1090,9 +1163,9 @@ app.put("/pets/:id", autenticarToken, async (req, res) => {
 
     const pesoValidado = normalizarPeso(peso);
     if (!pesoValidado.ok) {
-      return res
-        .status(400)
-        .json({ error: "O peso deve ser um número finito maior ou igual a zero." });
+      return res.status(400).json({
+        error: "O peso deve ser um número finito maior ou igual a zero.",
+      });
     }
 
     const fotoUrlNormalizada =
@@ -1103,6 +1176,13 @@ app.put("/pets/:id", autenticarToken, async (req, res) => {
     ) {
       return res.status(400).json({ error: "URL de foto inválida." });
     }
+
+    const fotoPath =
+      fotoUrlNormalizada === undefined
+        ? undefined
+        : fotoUrlNormalizada
+          ? extrairCaminhoDoBucket(fotoUrlNormalizada)
+          : null;
 
     const petAtualizado = await prisma.pet.update({
       where: { id: petExistente.id },
@@ -1115,21 +1195,22 @@ app.put("/pets/:id", autenticarToken, async (req, res) => {
             ? pesoValidado.valor
             : petExistente.peso,
         foto_url:
-          fotoUrlNormalizada !== undefined
-            ? fotoUrlNormalizada
-            : petExistente.foto_url,
+          fotoPath !== undefined ? fotoPath : petExistente.foto_url,
       },
     });
 
     if (
-      fotoUrlNormalizada !== undefined &&
+      fotoPath !== undefined &&
       petExistente.foto_url &&
-      petExistente.foto_url !== fotoUrlNormalizada
+      petExistente.foto_url !== fotoPath
     ) {
       await removerFotosDoBucket(petExistente.foto_url);
     }
 
-    res.json(petAtualizado);
+    res.json({
+      ...petAtualizado,
+      foto_url: await gerarUrlAssinada(petAtualizado.foto_url),
+    });
   } catch (error) {
     logErro("Erro ao atualizar pet", error);
     res.status(500).json({ error: "Erro ao atualizar pet" });
@@ -1204,19 +1285,23 @@ app.post("/vacinas", autenticarToken, async (req, res) => {
 app.get(
   "/vacinas/:usuarioId",
   autenticarToken,
-  exigirMesmoUsuario("usuarioId", "Acesso negado: vacinas pertencem a outro usuário."),
+  exigirMesmoUsuario(
+    "usuarioId",
+    "Acesso negado: vacinas pertencem a outro usuário."
+  ),
   async (req, res) => {
     try {
       const vacinas = await prisma.vacina.findMany({
-      where: { pet: { usuario_id: Number(req.user.id) } },
-      include: { pet: { select: { nome: true } } },
-    });
-    res.json(vacinas);
-  } catch (error) {
-    logErro("Erro ao buscar vacinas", error);
-    res.status(500).json({ error: "Erro ao buscar vacinas" });
+        where: { pet: { usuario_id: Number(req.user.id) } },
+        include: { pet: { select: { nome: true } } },
+      });
+      res.json(vacinas);
+    } catch (error) {
+      logErro("Erro ao buscar vacinas", error);
+      res.status(500).json({ error: "Erro ao buscar vacinas" });
+    }
   }
-});
+);
 
 // Atualizar vacina
 app.put("/vacinas/:id", autenticarToken, async (req, res) => {
