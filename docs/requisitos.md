@@ -60,13 +60,15 @@ Tutores de animais domésticos — especificamente **cães e gatos** — que bus
 - **Ator:** Usuário (Tutor).
 - **Pré-condições:** Usuário autenticado (RF 02).
 - **Pós-condições:** Pet vinculado ao tutor no banco de dados e exibição de modal de sucesso.
-- **Dados de Entrada:** Nome do pet (obrigatório), espécie (*Cachorro* ou *Gato*, obrigatório), sexo (*Macho* ou *Fêmea*, obrigatório), peso em kg (opcional) e URL da foto (opcional).
+- **Dados de Entrada:** Nome do pet (obrigatório), espécie (*Cachorro* ou *Gato*, obrigatório), sexo (*Macho* ou *Fêmea*, obrigatório), peso em kg (opcional) e foto do pet (opcional — JPEG, PNG ou WebP, até 5 MB).
 - **Fluxo Principal:**
   1. O usuário acessa a tela de cadastro de pet pelo Dashboard ou menu lateral.
   2. Informa os dados do animal utilizando seletores segmentados para espécie e sexo, além de campo numérico decimal para peso.
-  3. O sistema valida os campos obrigatórios no frontend e backend, normaliza o peso (RN 03), persiste via API e exibe *"Pet cadastrado com sucesso!"*.
+  3. Opcionalmente, envia uma foto do pet via `POST /upload`, armazenada no bucket privado `saupets-arquivos`.
+  4. O sistema valida os campos obrigatórios no frontend e backend, normaliza o peso (RN 03), persiste o registro via API (salvando apenas o caminho relativo da imagem no banco) e exibe *"Pet cadastrado com sucesso!"*.
 - **Fluxos Alternativos:**
   - **FA01 — Nome, espécie ou sexo ausentes:** o sistema destaca os campos faltantes com borda de erro (`colors.danger`, sem preenchimento de fundo) e exibe modal de alerta.
+  - **FA02 — Arquivo de imagem inválido ou acima de 5 MB:** a API rejeita o upload (`HTTP 400`) caso o formato não seja JPEG, PNG ou WebP (validado também por *magic bytes*) ou ultrapasse o limite de tamanho.
 
 ---
 
@@ -105,25 +107,25 @@ Tutores de animais domésticos — especificamente **cães e gatos** — que bus
 - **Descrição:** Permitir editar informações ou excluir permanentemente pets, vacinas e a própria conta do usuário.
 - **Ator:** Usuário (Tutor).
 - **Pré-condições:** Existência do registro a ser alterado ou removido.
-- **Pós-condições:** Registro atualizado ou excluído (respeitando a integridade referencial da RN 02).
+- **Pós-condições:** Registro atualizado ou excluído (respeitando a integridade referencial da RN 02 e removendo arquivos antigos do bucket privado).
 - **Fluxo Principal:**
   1. Ao clicar no ícone de edição (lápis), o sistema abre o modal preenchido com os dados atuais e salva via `PUT`.
   2. Ao clicar no ícone de exclusão (lixeira), o sistema abre modal de confirmação alertando sobre a irreversibilidade da ação.
   3. Caso confirmado, executa `DELETE` e exibe mensagem de sucesso.
-  4. Na exclusão de conta, o sistema exibe o modal *"Usuário excluído com sucesso!"* por **3,5 segundos** (com fechamento automático via `autoCloseMs`, ou imediato ao clicar em **"Continuar"**) e, em seguida, encerra a sessão (`signOut`) e redireciona para a tela de login. Durante esse intervalo, buscas secundárias de pets ficam desabilitadas para evitar logout prematuro por `HTTP 401`.
+  4. Na exclusão de conta, o sistema remove a pasta do usuário no bucket `saupets-arquivos`, exibe o modal *"Usuário excluído com sucesso!"* por **3,5 segundos** (com fechamento automático via `autoCloseMs`, ou imediato ao clicar em **"Continuar"**) e, em seguida, encerra a sessão (`signOut`) e redireciona para a tela de login. Durante esse intervalo, buscas secundárias de pets ficam desabilitadas para evitar logout prematuro por `HTTP 401`.
 - **Fluxos Alternativos:**
   - **FA01 — Cancelamento:** ao clicar em **"Cancelar"**, o modal fecha sem realizar alterações.
 
 ---
 
 ### RF 07 — Configurações e Perfil do Usuário
-- **Descrição:** Permitir ao usuário visualizar e atualizar seus dados cadastrais (nome, e-mail, telefone mascarado, CPF e nova senha opcional), ajustar preferências de aparência e acessibilidade (RF 08) ou excluir sua conta.
+- **Descrição:** Permitir ao usuário visualizar e atualizar seus dados cadastrais (nome, e-mail, telefone mascarado, CPF, foto de perfil opcional — JPEG, PNG ou WebP, até 5 MB — e nova senha opcional), ajustar preferências de aparência e acessibilidade (RF 08) ou excluir sua conta.
 - **Ator:** Usuário (Tutor).
 - **Pré-condições:** Usuário autenticado (RF 02).
-- **Pós-condições:** Dados cadastrais atualizados localmente e no banco de dados com feedback visual padronizado.
+- **Pós-condições:** Dados cadastrais e foto de perfil atualizados localmente e no banco de dados (com remoção automática da imagem anterior no bucket `saupets-arquivos`, se substituída ou removida) e feedback visual padronizado.
 - **Fluxo Principal:**
   1. O usuário seleciona **"Configurações"** na barra lateral e acessa **"Alterar dados"**.
-  2. Atualiza seus dados cadastrais (com máscara automática de telefone) e confirma o salvamento.
+  2. Atualiza seus dados cadastrais (com máscara automática de telefone) e, opcionalmente, altera ou remove sua foto de perfil.
   3. O sistema envia apenas os dígitos numéricos do telefone, atualiza o contexto global e exibe *"Dados do usuário atualizados com sucesso!"*.
 
 ---
@@ -148,13 +150,13 @@ Tutores de animais domésticos — especificamente **cães e gatos** — que bus
 - **Descrição:** Permitir que um usuário que esqueceu sua senha solicite um código de verificação de 6 dígitos por e-mail e defina uma nova senha forte em duas etapas (`EsqueciSenha.tsx`).
 - **Ator:** Usuário (Tutor — não autenticado).
 - **Pré-condições:** O usuário deve estar na tela de login e acionar **"Esqueceu sua senha?"**.
-- **Pós-condições:** Senha atualizada no banco com novo hash `bcrypt`, registro temporário de reset removido em transação única e redirecionamento para a tela de `Login` via `ModalFeedback`.
+- **Pós-condições:** Senha atualizada no banco com novo hash `bcrypt`, `tokenVersion` incrementado (invalidando sessões JWT abertas em outros dispositivos), registro temporário de reset removido em transação única e redirecionamento para a tela de `Login` via `ModalFeedback`.
 - **Dados de Entrada:** E-mail cadastrado (Etapa 1); código numérico de 6 dígitos, nova senha forte e confirmação de senha (Etapa 2).
 - **Fluxo Principal:**
   1. Na **Etapa 1**, o usuário informa seu e-mail e clica em **"Enviar código"** (`POST /esqueci-senha`).
   2. A API sempre retorna `200 OK` com mensagem genérica (*"Se o e-mail estiver cadastrado, enviaremos um código de 6 dígitos para redefinir sua senha."*) para evitar enumeração de usuários. Se o e-mail existir, gera um código aleatório de 6 dígitos, substitui códigos anteriores, salva o hash SHA-256 em `ResetSenha` (validade de **15 minutos**) e envia o e-mail HTML via Nodemailer (Gmail SMTP).
   3. Na **Etapa 2**, o usuário preenche as **6 caixas numéricas** centralizadas (com avanço automático, retorno com `Backspace` e suporte a colar os 6 dígitos de uma vez), a nova senha (com checklist e barra de força em tempo real, seguindo a mesma política do RF 01) e a confirmação.
-  4. Ao enviar (`POST /redefinir-senha`), a API valida formato, expiração, limite de tentativas (`< 5`) e o código via comparação segura (`crypto.timingSafeEqual`). Estando válido, verifica se a nova senha não é igual à senha atual do próprio usuário (`bcrypt.compare`), atualiza a senha e remove o registro de reset em transação única.
+  4. Ao enviar (`POST /redefinir-senha`), a API valida formato, expiração, limite de tentativas (`< 5`) e o código via comparação segura (`crypto.timingSafeEqual`). Estando válido, verifica se a nova senha não é igual à senha atual do próprio usuário (`bcrypt.compare`), atualiza a senha, incrementa `tokenVersion` e remove o registro de reset em transação única.
   5. O frontend exibe o `ModalFeedback` de sucesso e redireciona o usuário para o `Login`.
 - **Fluxos Alternativos:**
   - **FA01 — E-mail inválido:** impede o envio na Etapa 1 e exibe erro inline via `MensagemErroCampo`.
@@ -167,7 +169,7 @@ Tutores de animais domésticos — especificamente **cães e gatos** — que bus
 ## 3. Regras de Negócio
 
 - **RN 01 — Vínculo Obrigatório entre Vacina e Pet:** Toda vacina registrada no sistema deve estar associada a um pet previamente cadastrado (`pet_id`). Não é permitido cadastrar vacinas avulsas sem um animal vinculado.
-- **RN 02 — Exclusão em Cascata e Irreversibilidade:** A exclusão de registros é uma operação permanente. Ao excluir um pet, todas as vacinas vinculadas a ele são automaticamente excluídas para evitar registros órfãos. Da mesma forma, ao excluir a conta de um usuário, todos os seus pets, vacinas e registros temporários de redefinição de senha (`ResetSenha`) são removidos.
+- **RN 02 — Exclusão em Cascata e Irreversibilidade:** A exclusão de registros é uma operação permanente. Ao excluir um pet, todas as vacinas vinculadas a ele são automaticamente excluídas para evitar registros órfãos. Da mesma forma, ao excluir a conta de um usuário, todos os seus pets, vacinas, registros temporários de redefinição de senha (`ResetSenha`) e arquivos no Storage são removidos.
 - **RN 03 — Normalização Numérica de Peso e Telefone:** O peso do animal é opcional e pode ser digitado utilizando vírgula ou ponto como separador decimal (ex.: `4,5` ou `4.5`), sendo convertido para `float` antes do envio à API. O telefone é formatado visualmente com DDI e DDD (`(55) 44 444332211`), mas sanitizado para conter apenas dígitos numéricos ao ser enviado ao servidor.
 - **RN 04 — Classificação de Status das Vacinas (Alertas de Vencimento):** Com base na data de reforço (`data_reforco`) comparada à data atual do sistema ($D_{\text{hoje}}$), o Dashboard classifica automaticamente as vacinas em:
   - **Atrasadas:** vacinas cuja data de reforço é anterior à data atual ($D_{\text{reforço}} < D_{\text{hoje}}$).
@@ -183,5 +185,5 @@ Tutores de animais domésticos — especificamente **cães e gatos** — que bus
 - **RNF 02 — Padronização Visual e Tematização (Design System):** Toda a interface segue a identidade visual definida centralmente em `src/estilos/cores.ts` (`COLORS`, `getThemeColors(isDark, colorBlindMode, highContrast)` e `FONT_SCALE_MULTIPLIERS`), gerenciada pelo `ThemeContext`, utilizando ícones das bibliotecas `Ionicons` e `Feather` e estilos dinâmicos via `createStyles(colors, fontScale)`.
 - **RNF 03 — Usabilidade, Acessibilidade e Feedback Claro:** Nenhuma ação crítica ou de confirmação utiliza alertas nativos bloqueantes do navegador (`window.alert`). Confirmações, alertas e exclusões utilizam `ModalFeedback`; erros de formulário seguem padrão único acessível via `MensagemErroCampo` (borda `colors.danger` sem fundo colorido, ícone `alert-circle-outline`, alinhamento à esquerda e `accessibilityRole="alert"`). Controles interativos de acessibilidade definem `accessibilityRole`, `accessibilityLabel` e `accessibilityState`.
 - **RNF 04 — Manutenibilidade e Componentização:** O código-fonte é escrito em TypeScript, isolando componentes reutilizáveis (`LayoutPrincipal`, `MenuLateral`, `SeletorData`, `ModalFeedback`, `BarraAcessibilidadeAuth`, `MensagemErroCampo`) para evitar duplicação de estrutura entre telas.
-- **RNF 05 — Segurança de Autenticação, Senhas e API:** Todas as rotas privadas da API exigem autenticação via JSON Web Token (JWT), utilizando `access_token` de curta duração (**15 minutos**) e `refresh_token` (**7 dias**) assinados com segredos distintos (`JWT_SECRET` e `JWT_REFRESH_SECRET`, mínimo de 32 caracteres em produção). É proibido armazenar tokens JWT em `localStorage` ou `AsyncStorage`: na **Web**, os tokens trafegam exclusivamente em cookies `HttpOnly` com `SameSite=Lax` (e `Secure` em produção, exigindo CORS com `credentials: true`); no **Mobile (Android/iOS)**, são persistidos no cofre criptografado do sistema via `expo-secure-store`. O `AsyncStorage` é utilizado exclusivamente para preferências não sensíveis de interface (tema, daltonismo, alto contraste e escala de fonte). O middleware de autenticação retorna `HTTP 401` para token ausente ou expirado e `HTTP 403` apenas para violações de autorização (anti-IDOR). As senhas são armazenadas exclusivamente como hashes `bcrypt` após aprovação em política de senha forte (mínimo de 12 caracteres, maiúscula, minúscula, número e caractere especial). Na recuperação de senha (RF 09), o código de 6 dígitos é armazenado apenas como hash SHA-256 em `ResetSenha`, com validade de **15 minutos**, limite máximo de **5 tentativas**, comparação via `crypto.timingSafeEqual`, envio autenticado via Nodemailer/Gmail SMTP (credenciais no `.env`) e verificação contra reutilização da própria senha atual (`bcrypt.compare`) executada somente após a validação do código. Endpoints sensíveis (cadastro, login, renovação de sessão, esqueci-senha, redefinir-senha e upload) contam com proteção contra abuso via *rate limiting* (`express-rate-limit`), retornando `HTTP 429` quando o limite é excedido (ex.: 5 req / 15 min em `/esqueci-senha` e 10 req / 15 min em `/redefinir-senha`).
+- **RNF 05 — Segurança de Autenticação, Senhas, Storage e API:** Todas as rotas privadas da API exigem autenticação via JSON Web Token (JWT), utilizando `access_token` de curta duração (**15 minutos**) e `refresh_token` (**7 dias**) assinados com segredos distintos (`JWT_SECRET` e `JWT_REFRESH_SECRET`, mínimo de 32 caracteres em produção). É proibido armazenar tokens JWT em `localStorage` ou `AsyncStorage`: na **Web**, os tokens trafegam exclusivamente em cookies `HttpOnly` com `SameSite=Lax` (e `Secure` em produção, exigindo CORS com `credentials: true`); no **Mobile (Android/iOS)**, são persistidos no cofre criptografado do sistema via `expo-secure-store`. O `AsyncStorage` é utilizado exclusivamente para preferências não sensíveis de interface (tema, daltonismo, alto contraste e escala de fonte). O middleware de autenticação valida `tokenVersion` no banco e retorna `HTTP 401` para token ausente, expirado ou invalidado (por exemplo, após redefinição de senha no RF 09) e `HTTP 403` apenas para violações de autorização (anti-IDOR). As senhas são armazenadas exclusivamente como hashes `bcrypt` após aprovação em política de senha forte (mínimo de 12 caracteres, maiúscula, minúscula, número e caractere especial). Na recuperação de senha (RF 09), o código de 6 dígitos é armazenado apenas como hash SHA-256 em `ResetSenha`, com validade de **15 minutos**, limite máximo de **5 tentativas**, comparação via `crypto.timingSafeEqual`, envio autenticado via Nodemailer/Gmail SMTP (credenciais no `.env`) e verificação contra reutilização da própria senha atual (`bcrypt.compare`) executada somente após a validação do código. As fotos de usuários e pets são armazenadas no bucket privado **`saupets-arquivos`** do Supabase Storage (limite de **5 MB**, formatos restritos a `image/jpeg`, `image/png` e `image/webp`), com validação de *magic bytes* no backend, persistência apenas do caminho relativo no banco e acesso exclusivo via URLs assinadas temporárias (`createSignedUrl`, validade de **1 hora**). A chave privilegiada `SUPABASE_SERVICE_ROLE_KEY` permanece restrita ao backend. Endpoints sensíveis (cadastro, login, renovação de sessão, esqueci-senha, redefinir-senha e upload) contam com proteção contra abuso via *rate limiting* (`express-rate-limit`), retornando `HTTP 429` quando o limite é excedido (ex.: 5 req / 15 min em `/esqueci-senha`, 10 req / 15 min em `/redefinir-senha` e 20 req / 15 min em `/upload`). Em produção, o servidor habilita `app.set("trust proxy", 1)` para garantir a identificação correta do IP real atrás de proxies reversos.
 - **RNF 06 — Testabilidade e Qualidade (E2E):** Os fluxos críticos da interface web são validados por testes automatizados ponta a ponta (E2E) com **Playwright** (TypeScript), configurados em `playwright.config.ts` e localizados em `tests/`: `cadastro.spec.ts`, `login.spec.ts`, `pets.spec.ts`, `vacinas.spec.ts` e `exclusao-conta.spec.ts`. A suíte executa sequencialmente (`workers: 1`, `fullyParallel: false`) para respeitar o *rate limiting* da API e carrega credenciais de teste via `.env` (`dotenv`, com `TEST_EMAIL` e `TEST_PASSWORD`; senhas com `#` devem ser definidas entre aspas).
